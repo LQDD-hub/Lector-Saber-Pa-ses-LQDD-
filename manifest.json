@@ -4,7 +4,7 @@
   "description": "Escanea un código de barras y descubre de qué país es y dónde se fabricó.",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#180e04",
   "theme_color": "#AA151B",
   "lang": "es",
