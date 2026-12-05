@@ -1,9 +1,5 @@
-
-  
-{
-  "name": "LQDD Scanner",
-  "short_name": "LQDD Scanner"
-}
+"name": "LQDD Scanner",
+"short_name": "LQDD Scanner",
 ,
   "description": "Escanea un código de barras y descubre de qué país es y dónde se fabricó.",
   "start_url": "./index.html",
