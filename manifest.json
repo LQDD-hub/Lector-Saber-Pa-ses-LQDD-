@@ -1,5 +1,6 @@
-"name": "LQDD Scanner",
-"short_name": "LQDD Scanner"
+{
+  "name": "LQDD Scanner",
+  "short_name": "LQDD Scanner",
   "description": "Escanea un código de barras y descubre de qué país es y dónde se fabricó.",
   "start_url": "./index.html",
   "scope": "./",
@@ -8,8 +9,23 @@
   "theme_color": "#AA151B",
   "lang": "es",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
