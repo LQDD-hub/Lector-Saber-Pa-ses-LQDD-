@@ -2,22 +2,38 @@
    OCR local en el navegador. La foto no se envía a ningún servidor. */
 (function(){
   let instancia=null, carga=null;
+  function conLimite(promesa,ms,mensaje){
+    let timer;
+    return Promise.race([
+      promesa,
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(mensaje)),ms);})
+    ]).finally(()=>clearTimeout(timer));
+  }
   async function obtenerOCR(){
     if(instancia)return instancia;
     if(carga)return carga;
     carga=(async()=>{
-      const mod=await import("https://esm.sh/@paddleocr/paddleocr-js?bundle");
+      // CDN oficial ESM: evita el empaquetado dinámico de terceros que podía
+      // quedarse esperando indefinidamente en algunos navegadores Android.
+      const mod=await conLimite(
+        import("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm"),
+        12000,"No se pudo descargar el motor OCR a tiempo"
+      );
       if(!mod||!mod.PaddleOCR)throw new Error("No se pudo cargar PaddleOCR.js");
-      instancia=await mod.PaddleOCR.create({
-        lang:"es",
-        ocrVersion:"PP-OCRv6",
-        ortOptions:{
-          backend:"wasm",
-          wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",
-          numThreads:1,
-          simd:true
-        }
-      });
+      const creada=await conLimite(
+        mod.PaddleOCR.create({
+          lang:"es",
+          ocrVersion:"PP-OCRv6",
+          ortOptions:{
+            backend:"wasm",
+            wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",
+            numThreads:1,
+            simd:true
+          }
+        }),
+        25000,"El modelo OCR tardó demasiado en prepararse"
+      );
+      instancia=creada;
       return instancia;
     })().catch(e=>{carga=null;throw e;});
     return carga;
@@ -32,7 +48,10 @@
     if(onProgress)onProgress("Preparando lector inteligente…");
     const ocr=await obtenerOCR();
     if(onProgress)onProgress("Leyendo la etiqueta…");
-    const [resultado]=await ocr.predict(imagen,{textRecScoreThresh:0.30});
+    const [resultado]=await conLimite(
+      ocr.predict(imagen,{textRecScoreThresh:0.30}),
+      30000,"La lectura OCR superó el tiempo máximo"
+    );
     const items=(resultado&&Array.isArray(resultado.items)?resultado.items:[])
       .filter(x=>String(x.text||"").trim())
       .sort((a,b)=>{
