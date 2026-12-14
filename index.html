@@ -2669,10 +2669,14 @@ if(verIngredientesBtn){
           // cerca del borde superior de la etiqueta; mantenemos solape amplio.
           const superior=cropData(.00,.66);
           const inferior=cropData(.38,.96);
+          // Conservamos también la etiqueta completa para una segunda lectura
+          // selectiva cuando la primera pasada pierda ingredientes o nutrientes.
+          const completa=base.toDataURL("image/jpeg",.95);
           resolve({
-            superior,inferior,
+            superior,inferior,completa,
             superiorContraste:()=>contrastData(superior),
-            inferiorContraste:()=>contrastData(inferior)
+            inferiorContraste:()=>contrastData(inferior),
+            completaContraste:()=>contrastData(completa)
           });
         };
         img.src=fr.result;
@@ -2753,6 +2757,32 @@ if(verIngredientesBtn){
       let datos=extraerEtiquetaL(texto);
       datos.textoReconocido=texto;
       datos.confianzaOCR=Math.round((bloqueSuperior.confidence+bloqueInferior.confidence)/2);
+
+      // Segunda oportunidad inteligente: sólo se ejecuta si la lectura inicial
+      // parece incompleta. Usa la etiqueta entera, contraste mejorado y otro modo
+      // de segmentación para recuperar texto pequeño sin ralentizar todas las fotos.
+      const nutrientesLeidos=Object.values(datos.nutricion||{}).filter(Boolean).length;
+      const necesitaRevision=!datos.ingredientes || nutrientesLeidos<4 || datos.confianzaOCR<62;
+      if(necesitaRevision){
+        try{
+          const completaMejorada=await variantes.completaContraste();
+          try{await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});}catch(_e){}
+          const segunda=await worker.recognize(completaMejorada);
+          const textoSegundo=String(segunda&&segunda.data&&segunda.data.text||"");
+          if(textoSegundo.trim()){
+            const unicas=new Set(lineasOCR.map(x=>normL(x).replace(/[^a-z0-9]/g,"")).filter(Boolean));
+            limpiarOCR(textoSegundo).split("\n").map(x=>x.trim()).filter(Boolean).forEach(linea=>{
+              const clave=normL(linea).replace(/[^a-z0-9]/g,"");
+              if(clave&&!unicas.has(clave)){unicas.add(clave);lineasOCR.push(linea);}
+            });
+            texto=lineasOCR.join("\n");
+            datos=extraerEtiquetaL(texto);
+            datos.textoReconocido=texto;
+            datos.confianzaOCR=Math.max(datos.confianzaOCR,Math.round(Number(segunda.data&&segunda.data.confidence)||0));
+          }
+        }catch(error){console.warn("LQDD OCR: segunda lectura selectiva no disponible",error);}
+      }
+
       if(!texto.trim()){
         const contraste=await variantes.superiorContraste();
         const reserva=await leerBloque(contraste,92);
