@@ -20,10 +20,12 @@
       if(!mod||!mod.PaddleOCR)throw new Error("No se pudo cargar PaddleOCR.js");
       instancia=await conLimite(
         mod.PaddleOCR.create({
-          lang:"es",ocrVersion:"PP-OCRv6",
-          ortOptions:{backend:"wasm",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",numThreads:1,simd:true}
+          textDetectionModelName:"PP-OCRv6_tiny_det",
+          textRecognitionModelName:"PP-OCRv6_tiny_rec",
+          worker:true,
+          ortOptions:{backend:"wasm",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",numThreads:2,simd:true}
         }),
-        25000,"El modelo OCR tardó demasiado en prepararse"
+        30000,"El modelo OCR tardó demasiado en prepararse"
       );
       return instancia;
     })().catch(e=>{carga=null;throw e;});
