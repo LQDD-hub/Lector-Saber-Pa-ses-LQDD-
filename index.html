@@ -2766,7 +2766,7 @@ if(verIngredientesBtn){
       }catch(_e){}
       // Si el móvil no ofrece control de zoom al navegador, usamos recorte
       // digital 2x al tomar la foto, sin modificar el OCR.
-      video.dataset.zoomDigital=zoomNativo?"0":"1";
+      video.dataset.zoomDigital=zoomNativo?"0":"1";if(!zoomNativo){video.style.transform="scale(2)";video.style.transformOrigin="center center";}
       E("lqddFotoCamEtiqueta").onclick=async()=>{
         const w=video.videoWidth,h=video.videoHeight;
         if(!w||!h)return;
