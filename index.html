@@ -2670,10 +2670,8 @@ if(verIngredientesBtn){
       }
       // Leemos dos zonas solapadas de la etiqueta: texto general/ingredientes
       // y tabla nutricional/datos del fabricante. Después unimos líneas únicas.
-      const [bloqueSuperior,bloqueInferior]=await Promise.all([
-        leerBloque(variantes.superior,48),
-        leerBloque(variantes.inferior,82)
-      ]);
+      const bloqueSuperior=await leerBloque(variantes.superior,48);
+      const bloqueInferior=await leerBloque(variantes.inferior,82);
       let lineasOCR=[];
       const clavesOCR=new Set();
       [bloqueSuperior.text,bloqueInferior.text].forEach(t=>{
