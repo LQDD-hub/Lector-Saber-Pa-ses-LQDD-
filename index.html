@@ -1483,6 +1483,14 @@ function pintar(silencio, sinGuardar){
       guardarProductoCentralLQDD(codigo,info).catch(err=>console.warn("LQDD: no se pudo actualizar la ficha central",err));
     }
   }
+  // Aviso explícito al módulo nutricional: no depende del país GS1 ni de
+  // mutaciones visuales, por lo que también funciona con códigos especiales
+  // y al recuperar un producto desde el historial.
+  try{
+    window.dispatchEvent(new CustomEvent("lqdd:producto-actualizado",{
+      detail:{codigo:codigo, nombre:info.nombre||""}
+    }));
+  }catch(e){}
 }
 
 // No dejamos que una versión antigua del service worker sirva un index.html viejo.
@@ -2758,6 +2766,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-2" defer></script>
+  <script src="nutrition.js?v=20261214-3" defer></script>
 </body>
 </html>
