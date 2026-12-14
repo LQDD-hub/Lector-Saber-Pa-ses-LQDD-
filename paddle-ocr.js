@@ -1,5 +1,7 @@
-/* LQDD Scanner · PaddleOCR.js / PP-OCRv6
-   OCR local en el navegador. La foto no se envía a ningún servidor. */
+/* LQDD Scanner · PaddleOCR.js / PP-OCRv6 Tiny
+   OCR local en el navegador. La foto no se envía a ningún servidor.
+   En GitHub Pages se ejecuta en el hilo principal: el worker del SDK no está
+   validado con el importador CDN +esm y podía fallar al inicializarse. */
 (function(){
   let instancia=null, carga=null;
   function conLimite(promesa,ms,mensaje){
@@ -22,8 +24,10 @@
         mod.PaddleOCR.create({
           textDetectionModelName:"PP-OCRv6_tiny_det",
           textRecognitionModelName:"PP-OCRv6_tiny_rec",
-          worker:true,
-          ortOptions:{backend:"wasm",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",numThreads:2,simd:true}
+          // Modo directo compatible con GitHub Pages +esm. Auto usa WebGPU
+          // cuando está disponible y WASM como alternativa en Android.
+          worker:false,
+          ortOptions:{backend:"auto",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",numThreads:2,simd:true}
         }),
         30000,"El modelo OCR tardó demasiado en prepararse"
       );
