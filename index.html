@@ -2179,11 +2179,11 @@ if(verIngredientesBtn){
     r.acondicionadoPor=lineaDespues(raw,/(?:acondicionad[oa]\s+por|conditioned by)\s*:?\s*(.*)$/i);
     r.origen=lineaDespues(raw,/(?:pais de origen|country of origin|product of)\s*:?\s*(.*)$/i);
 
-    const ingMatch=raw.match(/(?:ingredientes|ingredients|ingr[eé]dients|ingrédients|ingredienti|zutaten)\s*(?:[:\-–—]\s*)?([\s\S]*?)(?=\n\s*(?:al[eé]rgenos|alergeno|allergens|allerg[eè]nes|may contain|puede contener|puede contener trazas|conservaci[oó]n|conservar|nutrition|informaci[oó]n nutricional|valores nutricionales|energy|energ[ií]a)\b|$)/i);
+    const ingMatch=raw.match(/(?:ingredientes?|ingredlentes?|ingredlente|ingredients?|ingr[eé]dients?|ingrédients?|ingredienti|zutaten)\s*(?:[:\-–—]\s*)?([\s\S]*?)(?=\n\s*(?:al[eé]rgenos|alergeno|allergens|allerg[eè]nes|may contain|puede contener|puede contener trazas|conservaci[oó]n|conservar|nutrition|informaci[oó]n nutricional|valores nutricionales|energy|energ[ií]a)\b|$)/i);
     if(ingMatch) r.ingredientes=ingMatch[1].replace(/\s+/g," ").trim();
 
     if(!r.ingredientes){
-      const im=normL(raw).match(/(?:ingredientes|ingredients|ingrédients|ingredienti|zutaten)\s+(.{10,500})/i);
+      const im=normL(raw).match(/(?:ingredientes?|ingredlentes?|ingredients?|ingrédients?|ingredienti|zutaten)\s+(.{10,500})/i);
       if(im) r.ingredientes=im[1].split(/\n\s*(?:alergenos|allergens|puede contener|nutrition|valores nutricionales)\b/i)[0].replace(/\s+/g," ").trim();
     }
 
@@ -2383,29 +2383,42 @@ if(verIngredientesBtn){
       r[k]=limpiarCampoEtiqueta(r[k]);
     }
 
-    // Valores nutricionales: se extraen sólo cuando aparece una cifra junto
-    // al nombre del nutriente. Nunca se rellenan valores por suposición.
+    // OCR de tablas nutricionales: Tesseract puede confundir la "g" final
+    // con un 8 y perder la coma decimal (por ejemplo 4,7 g -> 478).
+    // Sólo corregimos ese patrón cuando está junto a un nutriente conocido.
     const nutricion={energiaKcal:"",energiaKj:"",grasas:"",saturadas:"",hidratos:"",azucares:"",proteinas:"",sal:"",fibra:""};
     const lineasNut=raw.split("\n").map(x=>x.trim()).filter(Boolean);
-    const buscarValor=(patron)=>{
+    const corregirNumeroNut=(valor,unidad)=>{
+      let v=String(valor||"").replace(",",".").replace(/\s+/g,"").trim();
+      if(!v) return "";
+      // "478", "328", "158" o "1.08": el 8 final suele ser una "g"
+      // pegada al número y la coma decimal se pierde en la impresión.
+      if(/^(\d)(\d)8\.?$/.test(v)){
+        const m=v.match(/^(\d)(\d)8\.?$/);v=m[1]+"."+m[2];
+      }else if(/^(\d)\.(\d)8$/.test(v)){
+        const m=v.match(/^(\d)\.(\d)8$/);v=m[1]+"."+m[2];
+      }
+      return v+(unidad?" "+unidad:"");
+    };
+    const buscarValorNut=(patron,unidad)=>{
       for(let i=0;i<lineasNut.length;i++){
         if(patron.test(lineasNut[i])){
-          const ventana=lineasNut.slice(i,Math.min(lineasNut.length,i+3)).join(" ");
+          const ventana=lineasNut.slice(i,Math.min(lineasNut.length,i+2)).join(" ");
           const m=ventana.match(/(?:^|[^\d])(\d{1,4}(?:[,.]\d{1,3})?)\s*(kcal|kj|g|mg)?\b/i);
-          if(m) return m[1].replace(",",".")+(m[2]?" "+m[2].toLowerCase():"");
+          if(m) return corregirNumeroNut(m[1],m[2]||unidad);
         }
       }
       return "";
     };
-    nutricion.energiaKcal=buscarValor(/(?:kcal|valor energetico|energia)/i);
-    nutricion.energiaKj=buscarValor(/\bkj\b/i);
-    nutricion.grasas=buscarValor(/grasas?(?:\s|:)/i);
-    nutricion.saturadas=buscarValor(/saturad/i);
-    nutricion.hidratos=buscarValor(/hidratos? de carbono/i);
-    nutricion.azucares=buscarValor(/azucares?/i);
-    nutricion.proteinas=buscarValor(/proteinas?/i);
-    nutricion.sal=buscarValor(/\bsal\b/i);
-    nutricion.fibra=buscarValor(/fibra/i);
+    nutricion.energiaKcal=buscarValorNut(/(?:kcal|valor energetico|energia)/i,"kcal");
+    nutricion.energiaKj=buscarValorNut(/\bkj\b/i,"kJ");
+    nutricion.grasas=buscarValorNut(/grasas?(?:\s|:)/i,"g");
+    nutricion.saturadas=buscarValorNut(/saturad/i,"g");
+    nutricion.hidratos=buscarValorNut(/hidratos? de carbono/i,"g");
+    nutricion.azucares=buscarValorNut(/azucares?/i,"g");
+    nutricion.proteinas=buscarValorNut(/proteinas?/i,"g");
+    nutricion.sal=buscarValorNut(/\bsal\b/i,"g");
+    nutricion.fibra=buscarValorNut(/fibra/i,"g");
     r.nutricion=nutricion;
 
     return r;
@@ -2630,8 +2643,10 @@ if(verIngredientesBtn){
               im.onerror=rej;im.src=src;
             });
           }
-          const superior=cropData(.08,.57);
-          const inferior=cropData(.40,.91);
+          // Ampliamos la zona superior para no perder ingredientes situados
+          // cerca del borde superior de la etiqueta; mantenemos solape amplio.
+          const superior=cropData(.00,.66);
+          const inferior=cropData(.38,.96);
           resolve({
             superior,inferior,
             superiorContraste:()=>contrastData(superior),
@@ -2898,6 +2913,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-9" defer></script>
+  <script src="nutrition.js?v=20261214-10" defer></script>
 </body>
 </html>
