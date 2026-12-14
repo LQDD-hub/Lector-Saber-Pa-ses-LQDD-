@@ -2731,10 +2731,69 @@ if(verIngredientesBtn){
   }
 
 
+  // Cámara de etiquetas: conserva intacto el procesamiento OCR existente.
+  // Sólo añade un aumento 2x al encuadre antes de entregar la foto al mismo lector.
+  let camEtiquetaStream=null;
+  function cerrarCamaraEtiqueta(){
+    if(camEtiquetaStream){camEtiquetaStream.getTracks().forEach(t=>{try{t.stop()}catch(_e){}});camEtiquetaStream=null;}
+    const modal=E("lqddCamEtiqueta");
+    if(modal) modal.remove();
+  }
+  async function abrirCamaraEtiqueta(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      const input=E("lqddFotoEtiqueta"); if(input) input.click(); return;
+    }
+    cerrarCamaraEtiqueta();
+    const modal=document.createElement("div");
+    modal.id="lqddCamEtiqueta";
+    modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:14px;box-sizing:border-box";
+    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.1rem;margin:8px'>📷 FOTO DE ETIQUETA · ZOOM 2x</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><video id='lqddVideoEtiqueta' autoplay muted playsinline style='width:100%;height:100%;object-fit:contain'></video></div><div style='color:white;text-align:center;padding:10px;font-size:.9rem'>Centra los ingredientes y el texto dentro del recuadro.</div><div style='display:flex;gap:10px;width:100%;max-width:560px'><button id='lqddCancelarCamEtiqueta' type='button' style='flex:1;background:#555;color:white;padding:15px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button><button id='lqddFotoCamEtiqueta' type='button' style='flex:2;background:#aa151b;color:#ffd400;padding:15px;border:0;border-radius:12px;font-weight:900'>📸 Hacer foto</button></div>";
+    document.body.appendChild(modal);
+    E("lqddCancelarCamEtiqueta").onclick=cerrarCamaraEtiqueta;
+    try{
+      camEtiquetaStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+      const video=E("lqddVideoEtiqueta");
+      video.srcObject=camEtiquetaStream;
+      await video.play();
+      const track=camEtiquetaStream.getVideoTracks()[0];
+      let zoomNativo=false;
+      try{
+        const caps=track.getCapabilities?track.getCapabilities():{};
+        if(caps.zoom && caps.zoom.min<=2 && caps.zoom.max>=2){
+          await track.applyConstraints({advanced:[{zoom:2}]});
+          zoomNativo=true;
+        }
+      }catch(_e){}
+      // Si el móvil no ofrece control de zoom al navegador, usamos recorte
+      // digital 2x al tomar la foto, sin modificar el OCR.
+      video.dataset.zoomDigital=zoomNativo?"0":"1";
+      E("lqddFotoCamEtiqueta").onclick=async()=>{
+        const w=video.videoWidth,h=video.videoHeight;
+        if(!w||!h)return;
+        const canvas=document.createElement("canvas");
+        if(video.dataset.zoomDigital==="1"){
+          canvas.width=Math.round(w/2);canvas.height=Math.round(h/2);
+          const sx=Math.round(w/4),sy=Math.round(h/4);
+          canvas.getContext("2d").drawImage(video,sx,sy,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+        }else{
+          canvas.width=w;canvas.height=h;
+          canvas.getContext("2d").drawImage(video,0,0,w,h);
+        }
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.94));
+        if(!blob){alert("No se pudo hacer la fotografía. Inténtalo de nuevo.");return;}
+        const foto=new File([blob],"etiqueta-lqdd.jpg",{type:"image/jpeg",lastModified:Date.now()});
+        cerrarCamaraEtiqueta();
+        leerEtiquetaL(foto);
+      };
+    }catch(err){
+      cerrarCamaraEtiqueta();
+      const input=E("lqddFotoEtiqueta");
+      if(input) input.click();
+    }
+  }
   E("lqddBtnEtiqueta").onclick=(ev)=>{
     ev.preventDefault();
-    const input=E("lqddFotoEtiqueta");
-    if(input) input.click();
+    abrirCamaraEtiqueta();
   };
   E("lqddFotoEtiqueta").onchange=ev=>{
     const f=ev.target.files&&ev.target.files[0];
@@ -2766,6 +2825,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-3" defer></script>
+  <script src="nutrition.js?v=20261214-4" defer></script>
 </body>
 </html>
