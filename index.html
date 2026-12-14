@@ -167,7 +167,7 @@
 </div>
 
 <script>/* LQDD SCANNER: SIN ENLACES EXTERNOS NI NAVEGACION FUERA DE LA APP */</script>
-<script src="paddle-ocr.js?v=20261214-3"></script>
+<script src="paddle-ocr.js?v=20261214-2"></script>
 <script>
 // [desde, hasta, país] — prefijos GS1 de 3 dígitos
 const R = [
@@ -2715,40 +2715,69 @@ if(verIngredientesBtn){
   // Tesseract queda como respaldo si el motor nuevo no carga o la lectura es insuficiente.
   async function leerEtiquetaL(file){
     const estado=E("lqddEstadoEtiqueta"), barra=E("lqddBarraEtiqueta"), pct=E("lqddPorcentajeEtiqueta"), res=E("lqddResultadoEtiqueta");
-    estado.style.display="block";res.style.display="none";barra.style.width="3%";pct.textContent="Preparando lector…";
+    estado.style.display="block";res.style.display="none";barra.style.width="2%";pct.textContent="2%";
     try{
       if(!file)return;
-      if(!window.LQDD_PaddleOCR||typeof window.LQDD_PaddleOCR.leer!=="function")throw new Error("El lector inteligente no está disponible");
+      if(!window.LQDD_PaddleOCR||typeof window.LQDD_PaddleOCR.leer!=="function")throw new Error("PaddleOCR no disponible");
       const variantes=await prepararVariantesEtiquetaL(file);
-      barra.style.width="18%";pct.textContent="Preparando imagen…";
+      barra.style.width="18%";pct.textContent="18%";
       const lectura=await window.LQDD_PaddleOCR.leer(variantes.completaCanvas,estadoTexto=>{
-        pct.textContent=estadoTexto||"Leyendo etiqueta…";
+        pct.textContent=estadoTexto==="Leyendo la etiqueta…"?"Leyendo…":"Preparando…";
       });
       const texto=String(lectura&&lectura.texto||"").trim();
       const confianza=Number(lectura&&lectura.confianza)||0;
-      if(!texto||confianza<35||texto.replace(/\s/g,"").length<18)throw new Error("La foto no se ha podido leer con suficiente claridad");
-      barra.style.width="78%";pct.textContent="Organizando ingredientes y nutrientes…";
-      const datos=extraerEtiquetaL(texto);
+      if(!texto||confianza<35||texto.replace(/\s/g,"").length<18){
+        throw new Error("La lectura no alcanzó suficiente calidad");
+      }
+      barra.style.width="76%";pct.textContent="76%";
+      let datos=extraerEtiquetaL(texto);
       datos.textoReconocido=texto;
       datos.confianzaOCR=confianza;
-      // No repetir el OCR ni lanzar búsquedas geográficas durante la lectura.
-      // Si un dato no está claro, se deja vacío en lugar de inventarlo.
+
+      // No se reconstruyen cifras dudosas ni se mezclan lecturas distintas.
+      const nutrientes=Object.values(datos.nutricion||{}).filter(Boolean).length;
+      const sospechosa=!datos.ingredientes||/[\[\]{}|]{3,}/.test(texto);
+      if(sospechosa||nutrientes<2){
+        // Una única pasada adicional sobre la imagen completa mejorada.
+        const img=new Image();
+        const mejorada=await new Promise((resolve,reject)=>{
+          img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("No se pudo preparar la imagen mejorada"));
+          img.src=variantes.completaMejorada;
+        });
+        const segunda=await window.LQDD_PaddleOCR.leer(mejorada);
+        if(segunda&&segunda.texto&&segunda.confianza>confianza+3){
+          const texto2=String(segunda.texto).trim();
+          const datos2=extraerEtiquetaL(texto2);
+          const campos1=(datos.ingredientes?1:0)+Object.values(datos.nutricion||{}).filter(Boolean).length;
+          const campos2=(datos2.ingredientes?1:0)+Object.values(datos2.nutricion||{}).filter(Boolean).length;
+          if(campos2>=campos1){datos=datos2;datos.textoReconocido=texto2;datos.confianzaOCR=segunda.confianza;}
+        }
+      }
+      const textoFinal=String(datos.textoReconocido||texto);
+      const etiquetaSuficiente=!!(datos.pais&&(datos.ciudad||datos.codigoPostal)&&(datos.provincia||datos.direccion)&&(datos.fabricante||datos.envasadoPor||datos.distribuidoPor));
+      if(!etiquetaSuficiente&&(datos.ciudad||datos.codigoPostal||datos.direccion||datos.provincia)){
+        barra.style.width="88%";pct.textContent="Ubicación…";
+        const mapaEstado=E("lqddMapaEstado"),btnCancelar=E("lqddCancelarMapa");
+        mapaEstado.style.display="block";btnCancelar.onclick=cancelarBusquedaMapaMundialL;
+        const geo=await validarLocalidadEtiquetaL(datos,textoFinal);
+        mapaEstado.style.display="none";
+        if(!geo&&!datos.codigoPostal)datos.ciudad="";
+      }
       if(!hayDatoEtiquetaL(datos)){
-        E("lqddTextoEtiqueta").innerHTML="<b>⚠️ No he podido identificar los datos de esta etiqueta.</b><br><small>Haz otra foto más cerca, de frente y con buena luz.</small>";
+        const limpio=limpiarOCR(textoFinal);
+        E("lqddTextoEtiqueta").innerHTML=limpio
+          ?"<b>📝 Texto detectado:</b><div style='white-space:pre-wrap;margin-top:6px'>"+escL(limpio.slice(0,3500))+"</div>"
+          :"<b>⚠️ La foto no contiene texto legible.</b><br><small>Acerca la cámara, enfoca y evita reflejos.</small>";
         E("lqddIngredientesEtiqueta").style.display="none";
         E("lqddIngredientesBox").style.display="none";
       }else{
         await renderEtiquetaL(datos);
       }
-      barra.style.width="100%";pct.textContent="Lectura terminada";res.style.display="block";
-      setTimeout(()=>{estado.style.display="none";},700);
+      barra.style.width="100%";pct.textContent="100%";res.style.display="block";
+      setTimeout(()=>{estado.style.display="none";},500);
     }catch(e){
-      console.warn("LQDD OCR:",e);
-      pct.textContent="No se ha podido leer";
-      E("lqddTextoEtiqueta").innerHTML="<b>⚠️ No se ha podido leer bien la etiqueta.</b><br><small>Prueba otra foto de frente, enfocada y sin reflejos. No mostraremos datos nutricionales dudosos.</small>";
-      E("lqddIngredientesEtiqueta").style.display="none";
-      E("lqddIngredientesBox").style.display="none";
-      res.style.display="block";setTimeout(()=>{estado.style.display="none";},1200);
+      console.warn("LQDD PaddleOCR; se activa el lector de respaldo:",e);
+      await leerEtiquetaTesseractL(file);
     }
   }
 
