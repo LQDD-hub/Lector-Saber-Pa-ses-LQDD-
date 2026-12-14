@@ -2560,8 +2560,10 @@ if(verIngredientesBtn){
           // Para OCR damos más tamaño al texto, pero limitamos memoria en móviles.
           // Mantener mucho más detalle para ingredientes y alérgenos,
           // que suelen imprimirse con letra pequeña.
-          const maxSide=2800;
-          const scale=Math.min(2.5, maxSide/Math.max(srcW,srcH));
+          // Evitar ampliaciones artificiales: consumen tiempo y no crean detalle.
+          // Se conserva resolución suficiente para leer texto pequeño en móvil.
+          const maxSide=2200;
+          const scale=Math.min(1.35, maxSide/Math.max(srcW,srcH));
           const w=Math.max(1,Math.round(srcW*scale));
           const h=Math.max(1,Math.round(srcH*scale));
           const base=document.createElement("canvas"); base.width=w;base.height=h;
@@ -2668,30 +2670,21 @@ if(verIngredientesBtn){
         if(score>mejor.score) mejor={score,texto,datos,conf:Number(ret&&ret.data&&ret.data.confidence)||0};
         barra.style.width=paso+"%";pct.textContent=paso+"%";
       }
-      // Primero tratamos la etiqueta como un bloque de texto (PSM 6).
-      // Después probamos distribución dispersa y dos mejoras de contraste.
-      await probarOCR(variantes.original,"6",35);
-      if(!(mejor.datos && (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) && mejor.conf>=62)){
-        await probarOCR(variantes.original,"11",52);
-      }
-      if(!(mejor.datos && (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) && mejor.conf>=68)){
-        await probarOCR(variantes.contraste(),"6",70);
-      }
-      if(!(mejor.datos && mejor.datos.ingredientes && mejor.conf>=72)){
-        await probarOCR(variantes.blanco_negro(),"6",88);
+      // Una lectura completa y, sólo si hace falta, una segunda lectura
+      // con contraste. Evitamos repetir OCR sobre variantes que suelen aportar
+      // poco y son las que más tiempo consumen.
+      await probarOCR(variantes.original,"6",62);
+      const lecturaInicialSuficiente=!!(
+        mejor.datos &&
+        (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) &&
+        mejor.conf>=68
+      );
+      if(!lecturaInicialSuficiente){
+        await probarOCR(variantes.contraste(),"6",88);
       }
 
       let texto=mejor.texto;
       let datos=mejor.datos || extraerEtiquetaL(texto);
-
-      // PSM 4 queda como último recurso y sólo si siguen faltando datos clave.
-      if(!datos.envasadoPor && !datos.fabricante && !datos.ciudad && !datos.direccion){
-        try{await worker.setParameters({tessedit_pageseg_mode:"4"});}catch(_e){}
-        const ret2=await worker.recognize(variantes.original);
-        const t2=String(ret2&&ret2.data&&ret2.data.text||"");
-        const d2=extraerEtiquetaL(t2);
-        if(calidadOCRL(ret2,t2,d2)>calidadOCRL({data:{confidence:mejor.conf}},texto,datos)){texto=t2;datos=d2;}
-      }
 
       // El texto de la etiqueta manda. Si ya tenemos empresa + dirección/localidad
       // + provincia + país, NO llamamos al mapa: ahorramos tiempo y evitamos que
@@ -2836,6 +2829,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-5" defer></script>
+  <script src="nutrition.js?v=20261214-6" defer></script>
 </body>
 </html>
