@@ -2405,6 +2405,9 @@ if(verIngredientesBtn){
     add("País detectado",r.pais,"🌐");
     if(r.mapaMundial) filas.push("<div style='margin:5px 0;font-size:.85rem;color:#5a4200'>🗺️ Según el mapa mundial (OpenStreetMap): "+escL(r.mapaMundial)+" <i>(pista, no una declaración de la etiqueta)</i></div>");
     E("lqddTextoEtiqueta").innerHTML=filas.length?filas.join(""):"<small>No he encontrado una declaración clara en la etiqueta. Puedes hacer otra foto más cercana y con buena luz.</small>";
+    if(r.textoReconocido){
+      E("lqddTextoEtiqueta").innerHTML+="<details style='margin:12px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px;text-align:left'><summary style='font-weight:800;cursor:pointer'>📝 Ver texto completo reconocido</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem;margin:10px 0 0'>"+escL(r.textoReconocido.slice(0,9000))+"</pre></details>";
+    }
 
     // Lectura completa de la etiqueta: todos los datos detectados, incluidos ingredientes y alérgenos.
     const vozEtiqueta=[];
@@ -2426,6 +2429,7 @@ if(verIngredientesBtn){
     vozAdd("Según el mapa mundial",r.mapaMundial);
     vozAdd("Ingredientes",r.ingredientes);
     vozAdd("Alérgenos",r.alergenos);
+    vozAdd("Texto completo reconocido",r.textoReconocido);
 
     // Lectura manual directa: en Android/Chrome el toque del usuario desbloquea
     // speechSynthesis incluso cuando la lectura automática después del OCR está bloqueada.
@@ -2557,50 +2561,49 @@ if(verIngredientesBtn){
         img.onerror=()=>reject(new Error("La imagen no es válida"));
         img.onload=()=>{
           const srcW=img.naturalWidth||img.width, srcH=img.naturalHeight||img.height;
-          // Para OCR damos más tamaño al texto, pero limitamos memoria en móviles.
-          // Mantener mucho más detalle para ingredientes y alérgenos,
-          // que suelen imprimirse con letra pequeña.
-          // Evitar ampliaciones artificiales: consumen tiempo y no crean detalle.
-          // Se conserva resolución suficiente para leer texto pequeño en móvil.
-          const maxSide=2200;
-          const scale=Math.min(1.35, maxSide/Math.max(srcW,srcH));
+          const maxSide=2600;
+          const scale=Math.min(1.6,maxSide/Math.max(srcW,srcH));
           const w=Math.max(1,Math.round(srcW*scale));
           const h=Math.max(1,Math.round(srcH*scale));
-          const base=document.createElement("canvas"); base.width=w;base.height=h;
+          const base=document.createElement("canvas");base.width=w;base.height=h;
           const ctx=base.getContext("2d",{willReadFrequently:true});
-          ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality="high";
+          ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
           ctx.drawImage(img,0,0,w,h);
 
-          function dataUrl(mode){
-            const c=document.createElement("canvas"); c.width=w;c.height=h;
-            const x=c.getContext("2d",{willReadFrequently:true});
-            x.drawImage(base,0,0);
-            const d=x.getImageData(0,0,w,h), a=d.data;
-            let otsu=150;
-            if(mode==="threshold"){
-              const hist=new Array(256).fill(0);let total=0,sum=0;
-              for(let i=0;i<a.length;i+=4){const g=Math.round(0.299*a[i]+0.587*a[i+1]+0.114*a[i+2]);hist[g]++;total++;sum+=g;}
-              let sumB=0,wB=0,maxVar=-1;
-              for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=total-wB;if(!wF)break;sumB+=t*hist[t];const mB=sumB/wB,mF=(sum-sumB)/wF;const variance=wB*wF*(mB-mF)*(mB-mF);if(variance>maxVar){maxVar=variance;otsu=t;}}
-            }
-            for(let i=0;i<a.length;i+=4){
-              const g=0.299*a[i]+0.587*a[i+1]+0.114*a[i+2];
-              let v=g;
-              if(mode==="contrast") v=Math.max(0,Math.min(255,(g-128)*1.55+128));
-              else if(mode==="threshold") v=g>otsu?255:0;
-              a[i]=a[i+1]=a[i+2]=v;
-            }
-            x.putImageData(d,0,0);
-            return c.toDataURL("image/jpeg",0.94);
+          // Las etiquetas suelen tener ingredientes arriba y tabla nutricional
+          // en la mitad inferior. Dos recortes solapados amplían las letras sin
+          // descartar el contexto de cada bloque.
+          function cropData(y0,y1){
+            const sx=Math.round(w*.07), sw=Math.max(1,Math.round(w*.86));
+            const sy=Math.round(h*y0), sh=Math.max(1,Math.round(h*(y1-y0)));
+            const c=document.createElement("canvas");
+            c.width=sw;c.height=sh;
+            c.getContext("2d",{willReadFrequently:true}).drawImage(base,sx,sy,sw,sh,0,0,sw,sh);
+            return c.toDataURL("image/jpeg",.94);
           }
-
-          // Primera pasada rápida: color original. Las variantes costosas se
-          // generan sólo si la primera lectura no es suficientemente buena.
-          const original=base.toDataURL("image/jpeg",0.88);
+          function contrastData(src){
+            const im=new Image();
+            return new Promise((res,rej)=>{
+              im.onload=()=>{
+                const c=document.createElement("canvas");c.width=im.width;c.height=im.height;
+                const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0);
+                const d=x.getImageData(0,0,c.width,c.height),a=d.data;
+                for(let i=0;i<a.length;i+=4){
+                  const g=.299*a[i]+.587*a[i+1]+.114*a[i+2];
+                  const v=Math.max(0,Math.min(255,(g-118)*1.45+138));
+                  a[i]=a[i+1]=a[i+2]=v;
+                }
+                x.putImageData(d,0,0);res(c.toDataURL("image/jpeg",.93));
+              };
+              im.onerror=rej;im.src=src;
+            });
+          }
+          const superior=cropData(.08,.57);
+          const inferior=cropData(.40,.91);
           resolve({
-            original,
-            contraste:()=>dataUrl("contrast"),
-            blanco_negro:()=>dataUrl("threshold")
+            superior,inferior,
+            superiorContraste:()=>contrastData(superior),
+            inferiorContraste:()=>contrastData(inferior)
           });
         };
         img.src=fr.result;
@@ -2659,32 +2662,38 @@ if(verIngredientesBtn){
       }});
       try{await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300",language_model_penalty_non_freq_dict_word:"0.05"});}catch(_e){}
 
-
-      let mejor={score:-1,texto:"",datos:null,conf:0};
-      async function probarOCR(src,psm,paso){
-        try{await worker.setParameters({tessedit_pageseg_mode:psm});}catch(_e){}
+      async function leerBloque(src,porcentaje){
+        try{await worker.setParameters({tessedit_pageseg_mode:"6"});}catch(_e){}
         const ret=await worker.recognize(src);
-        const texto=String(ret&&ret.data&&ret.data.text||"");
-        const datos=extraerEtiquetaL(texto);
-        const score=calidadOCRL(ret,texto,datos);
-        if(score>mejor.score) mejor={score,texto,datos,conf:Number(ret&&ret.data&&ret.data.confidence)||0};
-        barra.style.width=paso+"%";pct.textContent=paso+"%";
+        barra.style.width=porcentaje+"%";pct.textContent=porcentaje+"%";
+        return {text:String(ret&&ret.data&&ret.data.text||""),confidence:Number(ret&&ret.data&&ret.data.confidence)||0};
       }
-      // Una lectura completa y, sólo si hace falta, una segunda lectura
-      // con contraste. Evitamos repetir OCR sobre variantes que suelen aportar
-      // poco y son las que más tiempo consumen.
-      await probarOCR(variantes.original,"6",62);
-      const lecturaInicialSuficiente=!!(
-        mejor.datos &&
-        (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) &&
-        mejor.conf>=68
-      );
-      if(!lecturaInicialSuficiente){
-        await probarOCR(variantes.contraste(),"6",88);
+      // Leemos dos zonas solapadas de la etiqueta: texto general/ingredientes
+      // y tabla nutricional/datos del fabricante. Después unimos líneas únicas.
+      const [bloqueSuperior,bloqueInferior]=await Promise.all([
+        leerBloque(variantes.superior,48),
+        leerBloque(variantes.inferior,82)
+      ]);
+      let lineasOCR=[];
+      const clavesOCR=new Set();
+      [bloqueSuperior.text,bloqueInferior.text].forEach(t=>{
+        limpiarOCR(t).split("\n").map(x=>x.trim()).filter(Boolean).forEach(linea=>{
+          const clave=normL(linea).replace(/[^a-z0-9]/g,"");
+          if(clave && !clavesOCR.has(clave)){clavesOCR.add(clave);lineasOCR.push(linea);}
+        });
+      });
+      let texto=lineasOCR.join("\n");
+      let datos=extraerEtiquetaL(texto);
+      datos.textoReconocido=texto;
+      datos.confianzaOCR=Math.round((bloqueSuperior.confidence+bloqueInferior.confidence)/2);
+      if(!texto.trim()){
+        const contraste=await variantes.superiorContraste();
+        const reserva=await leerBloque(contraste,92);
+        texto=reserva.text;
+        datos=extraerEtiquetaL(texto);
+        datos.textoReconocido=texto;
+        datos.confianzaOCR=reserva.confidence;
       }
-
-      let texto=mejor.texto;
-      let datos=mejor.datos || extraerEtiquetaL(texto);
 
       // El texto de la etiqueta manda. Si ya tenemos empresa + dirección/localidad
       // + provincia + país, NO llamamos al mapa: ahorramos tiempo y evitamos que
@@ -2859,6 +2868,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-7" defer></script>
+  <script src="nutrition.js?v=20261214-8" defer></script>
 </body>
 </html>
