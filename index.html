@@ -2275,7 +2275,7 @@ if(verIngredientesBtn){
         if(entrada){
           const patron=entrada[1].slice().sort((a,b)=>b.length-a.length)
             .map(a=>a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
-          ciudadCP=ciudadCP.replace(new RegExp('[.\\s]*\\b(?:'+patron+')\\b.*$','i'),'').trim();
+          ciudadCP=ciudadCP.replace(new RegExp('[.\s]*\b(?:'+patron+')\b.*$','i'),'').trim();
         }
       }
       ciudadCP=ciudadCP.replace(/\b(?:españa|spain|espagne|spanien)\b\.?$/i,"").trim();
@@ -2335,7 +2335,7 @@ if(verIngredientesBtn){
     if((!r.ciudad || !r.provincia || !r.pais) && typeof PROV!=="undefined"){
       const provincias=Object.values(PROV);
       for(const prov of provincias){
-        const re=new RegExp("([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'’]+(?:\\s[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'’]+)*)\\s*[\\-–—,]\\s*"+prov.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","");
+        const re=new RegExp("([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'’]+(?:\s[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ'’]+)*)\s*[\\-–—,]\s*"+prov.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\b","");
         const m=re.exec(raw);
         if(m){
           if(!r.ciudad) r.ciudad=m[1].trim();
@@ -2434,12 +2434,12 @@ if(verIngredientesBtn){
     const kjOCR=raw.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*k[j1i]\b/i);
     nutricion.energiaKcal=kcalOCR?corregirNumeroNut(kcalOCR[1],"kcal"):"";
     nutricion.energiaKj=kjOCR?corregirNumeroNut(kjOCR[1],"kJ"):"";
-    nutricion.grasas=buscarValorNut(/grasas?(?:\\s|:)/i,"g","grasas");
+    nutricion.grasas=buscarValorNut(/grasas?(?:\s|:)/i,"g","grasas");
     nutricion.saturadas=buscarValorNut(/saturad/i,"g","saturadas");
     nutricion.hidratos=buscarValorNut(/hidratos? de carbono/i,"g","hidratos");
     nutricion.azucares=buscarValorNut(/azucares?/i,"g","azucares");
     nutricion.proteinas=buscarValorNut(/proteinas?/i,"g","proteinas");
-    nutricion.sal=buscarValorNut(/\\bsal\\b/i,"g","sal");
+    nutricion.sal=buscarValorNut(/\bsal\b/i,"g","sal");
     nutricion.fibra=buscarValorNut(/fibra/i,"g","fibra");
     r.nutricion=nutricion;
 
