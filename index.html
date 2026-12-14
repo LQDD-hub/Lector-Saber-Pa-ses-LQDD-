@@ -2383,6 +2383,31 @@ if(verIngredientesBtn){
       r[k]=limpiarCampoEtiqueta(r[k]);
     }
 
+    // Valores nutricionales: se extraen sólo cuando aparece una cifra junto
+    // al nombre del nutriente. Nunca se rellenan valores por suposición.
+    const nutricion={energiaKcal:"",energiaKj:"",grasas:"",saturadas:"",hidratos:"",azucares:"",proteinas:"",sal:"",fibra:""};
+    const lineasNut=raw.split("\n").map(x=>x.trim()).filter(Boolean);
+    const buscarValor=(patron)=>{
+      for(let i=0;i<lineasNut.length;i++){
+        if(patron.test(lineasNut[i])){
+          const ventana=lineasNut.slice(i,Math.min(lineasNut.length,i+3)).join(" ");
+          const m=ventana.match(/(?:^|[^\d])(\d{1,4}(?:[,.]\d{1,3})?)\s*(kcal|kj|g|mg)?\b/i);
+          if(m) return m[1].replace(",",".")+(m[2]?" "+m[2].toLowerCase():"");
+        }
+      }
+      return "";
+    };
+    nutricion.energiaKcal=buscarValor(/(?:kcal|valor energetico|energia)/i);
+    nutricion.energiaKj=buscarValor(/\bkj\b/i);
+    nutricion.grasas=buscarValor(/grasas?(?:\s|:)/i);
+    nutricion.saturadas=buscarValor(/saturad/i);
+    nutricion.hidratos=buscarValor(/hidratos? de carbono/i);
+    nutricion.azucares=buscarValor(/azucares?/i);
+    nutricion.proteinas=buscarValor(/proteinas?/i);
+    nutricion.sal=buscarValor(/\bsal\b/i);
+    nutricion.fibra=buscarValor(/fibra/i);
+    r.nutricion=nutricion;
+
     return r;
   }
 
@@ -2403,6 +2428,13 @@ if(verIngredientesBtn){
     add("Ciudad",r.ciudad,"🏙️");
     add("Provincia",r.provincia,"🗺️");
     add("País detectado",r.pais,"🌐");
+    if(r.ingredientes) filas.push("<div style='margin:10px 0;padding:10px;background:#fff7d6;border-radius:9px'>🧪 <b>Ingredientes:</b> "+escL(r.ingredientes)+(r.alergenos?"<br><br>⚠️ <b>Alérgenos:</b> "+escL(r.alergenos):"")+"</div>");
+    if(r.nutricion){
+      const nf=[];
+      const na=(k,l)=>{if(r.nutricion[k])nf.push("<div style='margin:3px 0'><b>"+l+":</b> "+escL(r.nutricion[k])+"</div>");};
+      na("energiaKcal","Energía");na("grasas","Grasas");na("saturadas","de las cuales saturadas");na("hidratos","Hidratos de carbono");na("azucares","de los cuales azúcares");na("proteinas","Proteínas");na("sal","Sal");na("fibra","Fibra");
+      if(nf.length) filas.push("<details style='margin:10px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:9px'><summary style='font-weight:800;cursor:pointer'>📊 Valores nutricionales detectados</summary>"+nf.join("")+"</details>");
+    }
     if(r.mapaMundial) filas.push("<div style='margin:5px 0;font-size:.85rem;color:#5a4200'>🗺️ Según el mapa mundial (OpenStreetMap): "+escL(r.mapaMundial)+" <i>(pista, no una declaración de la etiqueta)</i></div>");
     E("lqddTextoEtiqueta").innerHTML=filas.length?filas.join(""):"<small>No he encontrado una declaración clara en la etiqueta. Puedes hacer otra foto más cercana y con buena luz.</small>";
     if(r.textoReconocido){
@@ -2866,6 +2898,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-8" defer></script>
+  <script src="nutrition.js?v=20261214-9" defer></script>
 </body>
 </html>
