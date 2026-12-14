@@ -2743,6 +2743,36 @@ if(verIngredientesBtn){
     const modal=E("lqddCamEtiqueta");
     if(modal) modal.remove();
   }
+  let fotoEtiquetaPendiente=null;
+  let urlFotoEtiquetaPendiente=null;
+  function cerrarRevisionFotoEtiqueta(){
+    const modal=E("lqddRevisionFotoEtiqueta");
+    if(modal) modal.remove();
+    if(urlFotoEtiquetaPendiente){try{URL.revokeObjectURL(urlFotoEtiquetaPendiente);}catch(_e){}urlFotoEtiquetaPendiente=null;}
+    fotoEtiquetaPendiente=null;
+  }
+  function mostrarRevisionFotoEtiqueta(foto){
+    cerrarRevisionFotoEtiqueta();
+    if(!foto)return;
+    fotoEtiquetaPendiente=foto;
+    urlFotoEtiquetaPendiente=URL.createObjectURL(foto);
+    const modal=document.createElement("div");
+    modal.id="lqddRevisionFotoEtiqueta";
+    modal.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.15rem;margin:8px'>📷 REVISA LA FOTOGRAFÍA</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><img id='lqddVistaFotoEtiqueta' alt='Vista previa de la etiqueta' style='max-width:100%;max-height:100%;object-fit:contain'></div><div style='color:white;text-align:center;padding:12px;font-size:.95rem'>¿Quieres probar esta foto para leer la etiqueta?</div><div style='display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px'><button id='lqddProbarFotoEtiqueta' type='button' style='width:100%;background:#aa151b;color:#ffd400;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:1.05rem'>🔎 Probar esta foto</button><button id='lqddOtraFotoEtiqueta' type='button' style='width:100%;background:#6b4e00;color:white;padding:14px;border:0;border-radius:12px;font-weight:bold'>📸 Hacer otra foto</button><button id='lqddNoProbarFotoEtiqueta' type='button' style='width:100%;background:#444;color:white;padding:12px;border:0;border-radius:12px;font-weight:bold'>✕ No probarla</button></div>";
+    document.body.appendChild(modal);
+    E("lqddVistaFotoEtiqueta").src=urlFotoEtiquetaPendiente;
+    E("lqddProbarFotoEtiqueta").onclick=()=>{
+      const seleccionada=fotoEtiquetaPendiente;
+      cerrarRevisionFotoEtiqueta();
+      if(seleccionada) leerEtiquetaL(seleccionada);
+    };
+    E("lqddOtraFotoEtiqueta").onclick=()=>{
+      cerrarRevisionFotoEtiqueta();
+      abrirCamaraEtiqueta();
+    };
+    E("lqddNoProbarFotoEtiqueta").onclick=cerrarRevisionFotoEtiqueta;
+  }
   async function abrirCamaraEtiqueta(){
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       const input=E("lqddFotoEtiqueta"); if(input) input.click(); return;
@@ -2787,7 +2817,7 @@ if(verIngredientesBtn){
         if(!blob){alert("No se pudo hacer la fotografía. Inténtalo de nuevo.");return;}
         const foto=new File([blob],"etiqueta-lqdd.jpg",{type:"image/jpeg",lastModified:Date.now()});
         cerrarCamaraEtiqueta();
-        leerEtiquetaL(foto);
+        mostrarRevisionFotoEtiqueta(foto);
       };
     }catch(err){
       cerrarCamaraEtiqueta();
@@ -2801,7 +2831,7 @@ if(verIngredientesBtn){
   };
   E("lqddFotoEtiqueta").onchange=ev=>{
     const f=ev.target.files&&ev.target.files[0];
-    if(f) leerEtiquetaL(f);
+    if(f) mostrarRevisionFotoEtiqueta(f);
     ev.target.value="";
   };
 
@@ -2829,6 +2859,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-6" defer></script>
+  <script src="nutrition.js?v=20261214-7" defer></script>
 </body>
 </html>
