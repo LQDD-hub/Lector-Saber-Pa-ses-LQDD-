@@ -2762,7 +2762,8 @@ if(verIngredientesBtn){
       // parece incompleta. Usa la etiqueta entera, contraste mejorado y otro modo
       // de segmentación para recuperar texto pequeño sin ralentizar todas las fotos.
       const nutrientesLeidos=Object.values(datos.nutricion||{}).filter(Boolean).length;
-      const necesitaRevision=!datos.ingredientes || nutrientesLeidos<4 || datos.confianzaOCR<62;
+      const lecturaSospechosa=/\bde\s+vara\b/i.test(datos.ingredientes||"") || /[\[\]{}|]{3,}/.test(texto);
+      const necesitaRevision=!datos.ingredientes || nutrientesLeidos<4 || datos.confianzaOCR<62 || lecturaSospechosa;
       if(necesitaRevision){
         try{
           const completaMejorada=await variantes.completaContraste();
@@ -2938,33 +2939,3 @@ if(verIngredientesBtn){
   E("lqddFotoEtiqueta").onchange=ev=>{
     const f=ev.target.files&&ev.target.files[0];
     if(f) mostrarRevisionFotoEtiqueta(f);
-    ev.target.value="";
-  };
-
-  try{
-    const resultadoPrincipal=E("resultado");
-    if(resultadoPrincipal){
-      const obs=new MutationObserver(()=>{
-        if(resultadoPrincipal.classList.contains("ok") && resultadoPrincipal.style.display==="none"){
-          resultadoPrincipal.style.display="block";
-        }
-      });
-      obs.observe(resultadoPrincipal,{attributes:true,attributeFilter:["style","class"]});
-    }
-  }catch(e){}
-
-  E("lqddCerrarEtiqueta").onclick=()=>{
-    E("lqddResultadoEtiqueta").style.display="none";
-    E("lqddEstadoEtiqueta").style.display="none";
-    E("lqddTextoEtiqueta").innerHTML="";
-    E("lqddIngredientesBox").innerHTML="";
-    E("lqddIngredientesBox").style.display="none";
-  };
-
-  // Historial original intacto.
-})();
-</script>
-
-  <script src="nutrition.js?v=20261214-11" defer></script>
-</body>
-</html>
