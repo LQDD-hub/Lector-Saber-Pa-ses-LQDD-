@@ -2434,12 +2434,12 @@ if(verIngredientesBtn){
     const kjOCR=raw.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*k[j1i]\b/i);
     nutricion.energiaKcal=kcalOCR?corregirNumeroNut(kcalOCR[1],"kcal"):"";
     nutricion.energiaKj=kjOCR?corregirNumeroNut(kjOCR[1],"kJ"):"";
-    nutricion.grasas=buscarValorNut(/grasas?(?:\s|:)/i,"g");
+    nutricion.grasas=buscarValorNut(/grasas?(?:\\s|:)/i,"g","grasas");
     nutricion.saturadas=buscarValorNut(/saturad/i,"g","saturadas");
     nutricion.hidratos=buscarValorNut(/hidratos? de carbono/i,"g","hidratos");
     nutricion.azucares=buscarValorNut(/azucares?/i,"g","azucares");
     nutricion.proteinas=buscarValorNut(/proteinas?/i,"g","proteinas");
-    nutricion.sal=buscarValorNut(/\bsal\b/i,"g");
+    nutricion.sal=buscarValorNut(/\\bsal\\b/i,"g","sal");
     nutricion.fibra=buscarValorNut(/fibra/i,"g","fibra");
     r.nutricion=nutricion;
 
