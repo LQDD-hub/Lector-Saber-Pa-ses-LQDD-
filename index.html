@@ -167,7 +167,7 @@
 </div>
 
 <script>/* LQDD SCANNER: SIN ENLACES EXTERNOS NI NAVEGACION FUERA DE LA APP */</script>
-<script src="paddle-ocr.js?v=20261214-3"></script>
+<script src="paddle-ocr.js?v=20261214-4" defer></script>
 <script>
 // [desde, hasta, país] — prefijos GS1 de 3 dígitos
 const R = [
@@ -2685,7 +2685,10 @@ if(verIngredientesBtn){
 
   // Lector principal: PaddleOCR PP-OCRv6 en el propio dispositivo.
   // Tesseract queda como respaldo si el motor nuevo no carga o la lectura es insuficiente.
+  let lecturaEtiquetaEnCurso=false;
   async function leerEtiquetaL(file){
+    if(lecturaEtiquetaEnCurso)return;
+    lecturaEtiquetaEnCurso=true;
     const estado=E("lqddEstadoEtiqueta"), barra=E("lqddBarraEtiqueta"), pct=E("lqddPorcentajeEtiqueta"), res=E("lqddResultadoEtiqueta");
     const boton=E("lqddBtnEtiqueta");
     if(!file)return;
@@ -2719,7 +2722,7 @@ if(verIngredientesBtn){
           E("lqddIngredientesEtiqueta").style.display="none";
           E("lqddIngredientesBox").style.display="none";
         }else{
-          await renderEtiquetaL(datos);
+          renderEtiquetaL(datos);
         }
         if(confianza<45){
           const aviso=document.createElement("small");
@@ -2738,6 +2741,7 @@ if(verIngredientesBtn){
       res.style.display="block";
     }finally{
       if(boton)boton.disabled=false;
+      lecturaEtiquetaEnCurso=false;
       setTimeout(()=>{estado.style.display="none";},700);
     }
   }
@@ -2820,7 +2824,7 @@ if(verIngredientesBtn){
         E("lqddIngredientesEtiqueta").style.display="none";
         E("lqddIngredientesBox").style.display="none";
       }else{
-        await renderEtiquetaL(datos);
+        renderEtiquetaL(datos);
       }
       barra.style.width="100%";pct.textContent="100%";res.style.display="block";
       setTimeout(()=>{estado.style.display="none";},500);
