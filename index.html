@@ -301,7 +301,10 @@ function pintarHist(){
     : '<small>Aún no has escaneado nada.</small>';
 
   document.querySelectorAll("#hist .item").forEach(el=>{
-    el.onclick = () => abrirHistorial(+el.getAttribute("data-idx"));
+    el.onclick = ev => {
+      if(ev.target && ev.target.closest("button, a, input, select, textarea, label")) return;
+      abrirHistorial(+el.getAttribute("data-idx"));
+    };
   });
   document.querySelectorAll("#hist .histEtiquetaBtn").forEach(btn=>{
     btn.onclick = ev => {
@@ -1662,7 +1665,9 @@ window.addEventListener("load", iniciar);
 document.getElementById("ok").onclick = () => mostrar(document.getElementById("manual").value);
 const verIngredientesBtn = document.getElementById("verIngredientes");
 if(verIngredientesBtn){
-  verIngredientesBtn.onclick = () => {
+  verIngredientesBtn.onclick = (ev) => {
+    if(ev){ev.preventDefault();ev.stopPropagation();}
+    const scrollAntes=window.scrollY;
     if(!actual || !actual.info) return;
     const info = actual.info, box = $("ingredientesBox"), btn = verIngredientesBtn;
     const abierto = box.style.display !== "none";
@@ -1676,6 +1681,7 @@ if(verIngredientesBtn){
       box.innerHTML = html;
       box.style.display = "block";
       btn.textContent = "🙈 Ocultar ingredientes";
+      requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
       hablar("Los ingredientes son: " + info.ingredients + (info.alergenos ? ". Contiene alérgenos: " + info.alergenos : ""));
     }
   };
@@ -2609,11 +2615,14 @@ if(verIngredientesBtn){
     ib.style.display=r.ingredientes?"block":"none";
     bx.style.display="none"; bx.innerHTML="";
     ib.textContent="🧪 ¿Quieres saber los ingredientes?";
-    ib.onclick=function(){
+    ib.onclick=function(ev){
+      if(ev){ev.preventDefault();ev.stopPropagation();}
+      const scrollAntes=window.scrollY;
       if(bx.style.display!=="none"){bx.style.display="none";ib.textContent="🧪 ¿Quieres saber los ingredientes?";return;}
       let h="<b>🧪 Ingredientes:</b> "+resaltarAlergenosL(escL(r.ingredientes));
       if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
       bx.innerHTML=h;bx.style.display="block";ib.textContent="🙈 Ocultar ingredientes";
+      requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
       if(typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""));
     };
   }
