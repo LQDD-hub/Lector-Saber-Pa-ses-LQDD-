@@ -2558,8 +2558,10 @@ if(verIngredientesBtn){
         img.onload=()=>{
           const srcW=img.naturalWidth||img.width, srcH=img.naturalHeight||img.height;
           // Para OCR damos más tamaño al texto, pero limitamos memoria en móviles.
-          const maxSide=1600;
-          const scale=Math.min(1.8, maxSide/Math.max(srcW,srcH));
+          // Mantener mucho más detalle para ingredientes y alérgenos,
+          // que suelen imprimirse con letra pequeña.
+          const maxSide=2800;
+          const scale=Math.min(2.5, maxSide/Math.max(srcW,srcH));
           const w=Math.max(1,Math.round(srcW*scale));
           const h=Math.max(1,Math.round(srcH*scale));
           const base=document.createElement("canvas"); base.width=w;base.height=h;
@@ -2572,11 +2574,18 @@ if(verIngredientesBtn){
             const x=c.getContext("2d",{willReadFrequently:true});
             x.drawImage(base,0,0);
             const d=x.getImageData(0,0,w,h), a=d.data;
+            let otsu=150;
+            if(mode==="threshold"){
+              const hist=new Array(256).fill(0);let total=0,sum=0;
+              for(let i=0;i<a.length;i+=4){const g=Math.round(0.299*a[i]+0.587*a[i+1]+0.114*a[i+2]);hist[g]++;total++;sum+=g;}
+              let sumB=0,wB=0,maxVar=-1;
+              for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=total-wB;if(!wF)break;sumB+=t*hist[t];const mB=sumB/wB,mF=(sum-sumB)/wF;const variance=wB*wF*(mB-mF)*(mB-mF);if(variance>maxVar){maxVar=variance;otsu=t;}}
+            }
             for(let i=0;i<a.length;i+=4){
               const g=0.299*a[i]+0.587*a[i+1]+0.114*a[i+2];
               let v=g;
               if(mode==="contrast") v=Math.max(0,Math.min(255,(g-128)*1.55+128));
-              else if(mode==="threshold") v=g>150?255:0;
+              else if(mode==="threshold") v=g>otsu?255:0;
               a[i]=a[i+1]=a[i+2]=v;
             }
             x.putImageData(d,0,0);
@@ -2659,14 +2668,16 @@ if(verIngredientesBtn){
         if(score>mejor.score) mejor={score,texto,datos,conf:Number(ret&&ret.data&&ret.data.confidence)||0};
         barra.style.width=paso+"%";pct.textContent=paso+"%";
       }
-      await probarOCR(variantes.original,"11",55);
-
-      // Sólo hacemos una segunda pasada si la primera no encontró los campos
-      // importantes. Esto ahorra normalmente 1-2 OCR completos por etiqueta.
-      if(!(mejor.datos && (mejor.datos.envasadoPor||mejor.datos.fabricante||mejor.datos.ciudad||mejor.datos.direccion) && mejor.conf>=52)){
-        await probarOCR(variantes.contraste(),"6",78);
+      // Primero tratamos la etiqueta como un bloque de texto (PSM 6).
+      // Después probamos distribución dispersa y dos mejoras de contraste.
+      await probarOCR(variantes.original,"6",35);
+      if(!(mejor.datos && (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) && mejor.conf>=62)){
+        await probarOCR(variantes.original,"11",52);
       }
-      if(!(mejor.datos && (mejor.datos.envasadoPor||mejor.datos.fabricante||mejor.datos.ciudad||mejor.datos.direccion) && mejor.conf>=58)){
+      if(!(mejor.datos && (mejor.datos.ingredientes||mejor.datos.fabricante||mejor.datos.envasadoPor||mejor.datos.origen) && mejor.conf>=68)){
+        await probarOCR(variantes.contraste(),"6",70);
+      }
+      if(!(mejor.datos && mejor.datos.ingredientes && mejor.conf>=72)){
         await probarOCR(variantes.blanco_negro(),"6",88);
       }
 
@@ -2825,6 +2836,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-4" defer></script>
+  <script src="nutrition.js?v=20261214-5" defer></script>
 </body>
 </html>
