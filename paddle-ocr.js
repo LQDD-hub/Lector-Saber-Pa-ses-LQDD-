@@ -13,56 +13,77 @@
     if(instancia)return instancia;
     if(carga)return carga;
     carga=(async()=>{
-      // CDN oficial ESM: evita el empaquetado dinámico de terceros que podía
-      // quedarse esperando indefinidamente en algunos navegadores Android.
       const mod=await conLimite(
         import("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm"),
         12000,"No se pudo descargar el motor OCR a tiempo"
       );
       if(!mod||!mod.PaddleOCR)throw new Error("No se pudo cargar PaddleOCR.js");
-      const creada=await conLimite(
+      instancia=await conLimite(
         mod.PaddleOCR.create({
-          lang:"es",
-          ocrVersion:"PP-OCRv6",
-          ortOptions:{
-            backend:"wasm",
-            wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",
-            numThreads:1,
-            simd:true
-          }
+          lang:"es",ocrVersion:"PP-OCRv6",
+          ortOptions:{backend:"wasm",wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/",numThreads:1,simd:true}
         }),
         25000,"El modelo OCR tardó demasiado en prepararse"
       );
-      instancia=creada;
       return instancia;
     })().catch(e=>{carga=null;throw e;});
     return carga;
   }
-  function coord(item){
+  function caja(item){
     const p=item&&item.poly;
-    if(!Array.isArray(p)||!p.length)return {y:0,x:0};
+    if(!Array.isArray(p)||!p.length)return {x:0,y:0,top:0,bottom:0,height:12};
     const pts=p.map(v=>Array.isArray(v)?v:[0,0]);
-    return {y:Math.min(...pts.map(v=>Number(v[1])||0)),x:Math.min(...pts.map(v=>Number(v[0])||0))};
+    const xs=pts.map(v=>Number(v[0])||0),ys=pts.map(v=>Number(v[1])||0);
+    const top=Math.min(...ys),bottom=Math.max(...ys);
+    return {x:Math.min(...xs),y:(top+bottom)/2,top,bottom,height:Math.max(1,bottom-top)};
+  }
+  // Paddle entrega a menudo palabras/cajas separadas. Primero reconstruimos
+  // las líneas por su posición vertical y después ordenamos cada línea por X.
+  // Emitir una palabra por línea rompía los encabezados de ingredientes y nutrientes.
+  function reconstruirLineas(items){
+    const cajas=items.map(item=>({item,box:caja(item)})).sort((a,b)=>a.box.y-b.box.y||a.box.x-b.box.x);
+    const alturas=cajas.map(x=>x.box.height).filter(x=>x>2).sort((a,b)=>a-b);
+    const mediana=alturas.length?alturas[Math.floor(alturas.length/2)]:16;
+    const tolerancia=Math.max(7,Math.min(24,mediana*.62));
+    const filas=[];
+    for(const entry of cajas){
+      let mejor=null,dist=Infinity;
+      for(const fila of filas){
+        const d=Math.abs(fila.y-entry.box.y);
+        const solape=Math.max(0,Math.min(fila.bottom,entry.box.bottom)-Math.max(fila.top,entry.box.top));
+        const altura=Math.max(1,Math.min(fila.bottom-fila.top,entry.box.height));
+        if(d<=tolerancia||solape/altura>=.35){
+          if(d<dist){dist=d;mejor=fila;}
+        }
+      }
+      if(!mejor){
+        filas.push({y:entry.box.y,top:entry.box.top,bottom:entry.box.bottom,parts:[entry]});
+      }else{
+        mejor.parts.push(entry);
+        const ys=mejor.parts.map(x=>x.box.y);
+        mejor.y=ys.reduce((a,b)=>a+b,0)/ys.length;
+        mejor.top=Math.min(mejor.top,entry.box.top);
+        mejor.bottom=Math.max(mejor.bottom,entry.box.bottom);
+      }
+    }
+    return filas.sort((a,b)=>a.y-b.y).map(fila=>
+      fila.parts.sort((a,b)=>a.box.x-b.box.x).map(x=>String(x.item.text||"").trim()).filter(Boolean).join(" ")
+    ).filter(Boolean);
   }
   async function leer(imagen,onProgress){
     if(onProgress)onProgress("Preparando lector inteligente…");
     const ocr=await obtenerOCR();
     if(onProgress)onProgress("Leyendo la etiqueta…");
     const [resultado]=await conLimite(
-      ocr.predict(imagen,{textRecScoreThresh:0.30}),
-      30000,"La lectura OCR superó el tiempo máximo"
+      ocr.predict(imagen,{textRecScoreThresh:0.38}),
+      22000,"La lectura OCR superó el tiempo máximo"
     );
     const items=(resultado&&Array.isArray(resultado.items)?resultado.items:[])
-      .filter(x=>String(x.text||"").trim())
-      .sort((a,b)=>{
-        const A=coord(a),B=coord(b);
-        return Math.abs(A.y-B.y)>12?A.y-B.y:A.x-B.x;
-      });
-    const lineas=items.map(x=>String(x.text||"").trim()).filter(Boolean);
-    const texto=lineas.join("\n");
+      .filter(x=>String(x.text||"").trim());
+    const lineas=reconstruirLineas(items);
     const scores=items.map(x=>Number(x.score)).filter(Number.isFinite);
     const confianza=scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*100):0;
-    return {texto,confianza,items:items.length,metrics:resultado&&resultado.metrics||null};
+    return {texto:lineas.join("\n"),confianza,items:items.length,filas:lineas.length,metrics:resultado&&resultado.metrics||null};
   }
   window.LQDD_PaddleOCR={leer};
 })();
