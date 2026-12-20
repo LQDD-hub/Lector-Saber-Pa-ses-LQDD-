@@ -18,7 +18,7 @@ const document={getElementById:id=>nodes[id],head:new Elem(),body:new Elem(),cre
 const context={console,setTimeout,clearTimeout,performance,AbortController,document,navigator:{},innerHeight:740,MutationObserver:class{observe(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},addEventListener(k,f){(listeners[k]??=[]).push(f)},dispatchEvent(e){for(let f of listeners[e.type]||[])f(e)}};
 context.window=context;vm.createContext(context);
 const run=x=>vm.runInContext(x,context);
-for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
+for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
 run(js);
 const {gtinValido,codigoLeido,extraerGS1,extract}=context;
 for(const c of ['8429359272005','4006381333931','036000291452','96385074','08429359272005'])assert(gtinValido(c),c);
@@ -52,6 +52,36 @@ let resolve,stopped=false;context.BarcodeDetector=class{static async getSupporte
 context.navigator.mediaDevices={getUserMedia:()=>new Promise(r=>resolve=r)};
 let open=context.iniciar();await new Promise(r=>setTimeout(r,5));await context.parar();resolve({getTracks:()=>[{stop(){stopped=true}}]});await open;
 assert(stopped);assert.equal(run('activo'),false);console.log('PASS camera cancel');
+const {zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto}=context.testCam;
+const ocr=(text,confidence)=>({data:{text,confidence}});
+assert(!evaluarLectura(ocr("E me E Pa E Y E FE e Pe Ue o FL E TN Rea ua",88)).fiable);
+assert(!evaluarLectura(ocr("Ingredientes azúcar, leche y cacao",28)).fiable);
+assert(evaluarLectura(ocr("Ingredientes: agua, harina y sal.",90)).fiable);
+assert(evaluarLectura(ocr("Fabricado en España",82)).fiable);
+assert(evaluarLectura(ocr("Proteínas 3,2 g",84)).fiable);
+assert(evaluarLectura(ocr("Azúcares 4,8 g",84)).fiable);
+assert(evaluarLectura(ocr("Valor energético 478 kcal",84)).fiable);
+const dark=calidadZona(new Uint8ClampedArray(400).fill(63),10,10);
+assert(dark.oscura&&dark.borrosa);assert(consejoZona(dark,true,false).includes("Luz"));
+for(const [w,h] of [[1080,1920],[1920,1080]]){
+ for(const zoom of [1,2]){
+  const full=zonaEtiqueta(w,h,zoom,false,0);
+  assert.equal(full.width,w/zoom);assert.equal(full.height,h/zoom);
+  for(const centro of [0,.5,1]){
+   const band=zonaEtiqueta(w,h,zoom,true,centro);
+   assert(band.y>=full.y&&band.y+band.height<=full.y+full.height&&band.height<full.height);
+  }
+ }
+}
+let reads=0;
+const canvas={width:10,height:10,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(400).fill(120)}),putImageData(){}})};
+const worker={recognize:async()=>++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)};
+assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,2);
+assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,3);
+pedirNuevaFoto("Foto oscura");
+assert.equal(nodes.lqddTextoEtiqueta.children[1].textContent,"Repetir foto");
+assert.equal(nodes.lqddTextoEtiqueta.children[2].textContent,"Usar cámara del teléfono");
+console.log("PASS OCR rejects noise, retries once, accepts clear text and respects frame bounds");
 const {controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta}=context.testCam;
 const settings={zoom:1,torch:false};
 const track={
