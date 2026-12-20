@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LQDD SCANNER</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#AA151B">
+<meta name="theme-color" content="#152337">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -93,25 +93,97 @@
   .item{background:#fff;border-radius:10px;padding:10px 12px;margin-top:6px;font-size:.95rem}
   .item small{display:block}
   #borrar{background:#6b4e00;color:#fff;padding:8px;font-size:.9rem}
+*{box-sizing:border-box}
+:root{--ink:#172439;--red:#ad182b;--muted:#52647a;--line:#dce2e9;--gold:#ffcf53}
+html{background:#e8edf2}
+body{max-width:530px;background:#f6f7fa;color:var(--ink);padding:0 16px 20px;line-height:1.45;box-shadow:0 0 42px #19284512}
+header.cab{height:auto;min-height:84px;gap:12px;margin:0 -16px;padding:18px 18px 28px;background:#152337;border-top:4px solid var(--red);position:relative}
+.cab:before{content:"";position:absolute;top:-4px;left:9%;height:4px;width:18%;background:var(--gold)}
+.cab img{height:48px;width:48px;border-radius:13px;filter:none}
+.cab h1{font-size:clamp(17px,5.1vw,22px);font-weight:850;letter-spacing:-.03em;color:white;text-shadow:none}
+.cab h1 span{color:var(--gold)}
+.cab p{font-size:12px;color:#c5cfdb}
+button,input,textarea,select{font:inherit}
+button{color:white;background:var(--red);border-radius:13px;min-height:44px;font-weight:700;cursor:pointer;touch-action:manipulation;transition:background .16s}
+button:active{filter:brightness(.91)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #347bea;outline-offset:3px}
+#vozBtn{margin:0 0 0 auto;display:flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:66px;font-size:13px;background:#25364c!important;border:1px solid #ffffff36;padding:8px 10px;border-radius:24px}
+#vozBtn[aria-pressed=true]{color:var(--gold)!important}
+#vozBtn[aria-pressed=false]{text-decoration:line-through}
+#vozBtn svg,.scanActions svg{width:20px;height:20px;flex-shrink:0}
+.scanCard,.item,#resultado,#lqddResultadoEtiqueta{border-radius:19px;border:1px solid var(--line);box-shadow:0 4px 14px #16213908;background:#fff}
+.scanCard{position:relative;margin:-14px -4px 0;padding:10px}
+#lector{width:100%;margin:0;height:clamp(166px,26svh,238px);background:radial-gradient(ellipse at center,#27394f,#101d30);border-radius:13px;box-shadow:none;border:0!important}
+#lector:before{top:25%;height:50%;border:0;box-shadow:0 0 0 600px #0003;border-radius:10px}
+#lector:after{animation:sweep 2.2s ease-in-out infinite;background:#ff5059;box-shadow:0 0 10px #ff3232}
+@keyframes sweep{0%,100%{top:29%}50%{top:70%}}
+#lector:not(.running):after{display:none}
+#lector:empty{background:repeating-linear-gradient(90deg,#dce5ef 0 2px,transparent 2px 6px,#dce5ef 6px 7px,transparent 7px 10px,#dce5ef 10px 15px,transparent 15px 19px,#dce5ef 19px 22px,transparent 22px 24px) center/43% 26% no-repeat,radial-gradient(ellipse,#34465b,#102032)}
+#estadoEscaneo{margin:12px 2px 2px!important;color:var(--muted)!important;font-size:13px!important;font-weight:550}
+#estadoEscaneo[data-error=true]{color:#a01324!important}
+.scanActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scanActions button{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.25;font-size:14px;padding:12px 5px;min-height:52px}
+#lqddBtnEtiqueta{background:#fff;color:var(--ink);border:1px solid #ccd5e0}
+.fila{padding:4px;background:#f2f5f8;border:1px solid var(--line);border-radius:13px;gap:2px}
+.fila input{min-width:0;width:100%;padding:8px;background:transparent;border:0;color:var(--ink)}
+.fila button{background:#22344b;padding:8px 14px;min-height:40px;font-size:14px;border-radius:10px}
+#lqddEtiqueta{padding:0!important;background:none!important;border:0!important;margin:0!important}
+#lqddResultadoEtiqueta,#resultado,#resultado.ok,#resultado.mal{margin-top:14px;background:white!important;border:1px solid var(--line)!important;text-align:left!important;padding:16px!important;overflow-wrap:anywhere}
+#codigo,#hist small,small{color:var(--muted)}
+#codigo{font-variant-numeric:tabular-nums;font-weight:620;font-size:13px}
+#pais{font-size:21px;line-height:1.25}
+#frase{font-size:15px!important;color:var(--red)}
+#fabricadoEn:not(:empty){font-size:16px!important;padding:11px 12px;border-radius:10px;background:#edf3f8}
+#fabrica{font-size:15px!important;font-weight:400!important;line-height:1.65}
+#resultado details,#hist details,#lqddResultadoEtiqueta details{margin:9px 0}
+summary{cursor:pointer;font-weight:700}
+.note{font-size:12px;color:var(--muted);margin:12px 0 0}
+#lqddEtiqueta textarea{width:100%;min-height:140px;padding:10px;border:1px solid #b5c3d6;border-radius:10px;color:var(--ink)}
+#lqddEtiqueta .review{background:#eff4fa;padding:12px;border-radius:12px}
+#lqddEtiqueta .review p{margin:0 0 8px;font-size:14px}
+.historyHead{display:flex;align-items:center;margin:15px 0 4px;gap:8px}
+h2{font-size:19px;color:var(--ink);margin:0;letter-spacing:-.03em}
+#histCount{border-radius:10px;color:#465977;background:#e6ecf4;padding:1px 8px;font-size:13px}
+#borrar{width:auto;margin:0 0 0 auto;background:transparent;color:var(--red);font-size:13px}
+#hist>.empty{padding:18px;background:#eceff4;border-radius:14px;display:block;text-align:center}
+.item{border-radius:14px;padding:12px 14px;overflow-wrap:anywhere;margin-top:8px}
+.item small{font-size:12px;margin-top:4px}
+.item summary{list-style:none;padding-right:24px;position:relative}
+.item summary:after{content:'＋';color:var(--red);position:absolute;right:0;top:3px}
+.item details[open]>summary:after{content:'−'}
+.item details{margin:0!important}
+.item .historyBody{padding-top:10px;font-size:14px;font-weight:400}
+.item .historyBody details{padding:9px 0}
+#hist .item .historyBody .nutrition{padding:10px}
+.support{text-align:center;margin:24px 0 12px;padding:16px 0;border-top:1px solid var(--line)}
+.support p{color:var(--muted);font-size:13px;margin:0 0 8px}
+.support a{color:var(--red);font-weight:700;font-size:14px}
+@media(max-width:359px){header.cab{gap:7px;padding-inline:12px}.cab img{width:38px;height:38px}.cab p{font-size:10px}.scanActions button{font-size:13px}.scanActions svg{display:none}}
+@media(prefers-reduced-motion:reduce){#lector:after{animation:none;top:50%}}
 </style>
 </head>
 <body>
 <header class="cab">
-  <img src="icon-192.png" alt="LQDD" width="76" height="76">
-  <div><h1>SCANNER</h1><p>¿Te gustaría saber de qué país es?</p></div>
+  <img src="icon-192.png" alt="" width="48" height="48">
+  <div><h1><span>LQDD</span> Scanner</h1><p>Origen y nutrición</p></div>
+  <button id="vozBtn" type="button" aria-label="Voz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Voz</button>
 </header>
+<section class="scanCard" aria-label="Escanear producto">
 <div id="lector"></div>
-<div id="estadoEscaneo" style="margin:8px 0;text-align:center;font-size:.85rem;color:#5a4200">📷 Escanea el código para identificarlo</div>
-<button id="btn">Activar cámara</button>
-<button id="vozBtn" type="button" style="background:#6b4e00;color:#fff">🔊 Voz: ACTIVADA</button>
-<div class="fila">
-  <input id="manual" inputmode="numeric" placeholder="O escribe el código">
-  <button id="ok">Ver</button>
+<div id="estadoEscaneo" role="status">Centra el código dentro del marco</div>
+<div class="scanActions">
+ <button id="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M7 8v8m4-8v8m5-8v8"/></svg><span>Escanear</span></button>
+ <button id="lqddBtnEtiqueta" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Leer etiqueta</button>
 </div>
-
+<form class="fila" id="manualForm">
+  <input id="manual" inputmode="numeric" enterkeyhint="search" aria-label="Código de barras" placeholder="Escribe el código" maxlength="24" autocomplete="off">
+  <button id="ok" type="submit">Buscar</button>
+</form>
+</section>
 <!-- LQDD: módulo independiente de lectura de etiqueta -->
 <section id="lqddEtiqueta" style="margin-top:14px;background:#fff;border-radius:12px;padding:12px;border:2px solid #AA151B">
-  <button id="lqddBtnEtiqueta" type="button">📷 Leer etiqueta del producto</button>
+
   <input id="lqddFotoEtiqueta" type="file" accept="image/*" capture="environment" style="display:none">
   <div id="lqddEstadoEtiqueta" style="display:none;margin-top:10px">
     <div style="font-weight:bold;margin-bottom:5px">🔎 Leyendo etiqueta...</div>
@@ -130,7 +202,7 @@
       <button id="lqddCerrarEtiqueta" type="button" style="width:auto;margin:0;padding:6px 10px;background:#6b4e00;color:#fff">✕</button>
     </div>
     <div id="lqddTextoEtiqueta" style="margin-top:8px"></div>
-    <button id="lqddIngredientesEtiqueta" type="button" style="display:none;margin-top:10px">🧪 ¿Quieres saber los ingredientes?</button>
+    <button id="lqddIngredientesEtiqueta" type="button" style="display:none;margin-top:10px">Ver ingredientes y alérgenos</button>
     <div id="lqddIngredientesBox" style="display:none;margin-top:8px;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px;padding:10px"></div>
   </div>
 </section>
@@ -142,30 +214,15 @@
   <div id="fabricadoEn" style="margin:10px 0;font-size:1.15rem;font-weight:bold"></div>
   <div id="fabrica" style="margin:10px 0;font-size:1.1rem"></div>
   <div id="datosEtiquetaGuardados" style="margin-top:12px;text-align:left"></div>
-  <button id="verIngredientes" type="button" style="display:none">🧪 ¿Quieres saber los ingredientes?</button>
+  <button id="verIngredientes" type="button" style="display:none">Ver ingredientes y alérgenos</button>
   <div id="ingredientesBox" style="margin-top:10px;text-align:left;font-size:.95rem;display:none;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px;padding:10px"></div>
   <small id="origen"></small>
    <div id="gs1Datos" style="margin-top:12px;text-align:left;font-size:.95rem"></div>
-   <div style="margin-top:10px;font-size:.78rem;color:#5a4200">
-     ℹ️ El prefijo GS1 identifica dónde se asignó el número, no necesariamente dónde se fabricó. El propietario del GTIN y el fabricante físico pueden ser empresas distintas.<br>📍 Los lugares se ubican con datos de © OpenStreetMap.
-   </div>
+   <p class="note">El prefijo GS1 indica dónde se asignó el código. Comprueba el origen y la fabricación en el envase.</p>
 </div>
-
-<h2>🕘 Historial</h2>
+<div class="historyHead"><h2>Historial</h2><span id="histCount"></span><button id="borrar">Borrar historial</button></div>
 <div id="hist"></div>
-<button id="borrar">Borrar historial</button>
-
-<div style="text-align:center; margin: 30px auto 10px; padding: 16px;">
-  <p style="color:#5a4200; font-size:.9rem; margin-bottom:10px;">
-    ☕ Apoya el proyecto — Si LQDD Scanner te resulta útil, considera invitarnos a un café para seguir manteniendo y mejorando la app.
-  </p>
-  <a href="https://www.paypal.me/LLQDD" target="_blank" rel="noopener"
-     style="display:inline-block; background:#AA151B; color:#F1BF00; font-weight:bold;
-     padding:12px 28px; border-radius:10px; text-decoration:none;">
-    💛 Hacer una donación
-  </a>
-</div>
-
+<footer class="support"><p>¿Te resulta útil LQDD Scanner?</p><a href="https://www.paypal.me/LLQDD" target="_blank" rel="noopener">Invítanos a un café</a></footer>
 <script>/* LQDD SCANNER: SIN ENLACES EXTERNOS NI NAVEGACION FUERA DE LA APP */</script>
 
 <script>
@@ -233,7 +290,7 @@ function codigosCompatiblesLQDD(codigo){
 
 // Historial (se guarda en el propio móvil)
 function escHist(s){ return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function cargarHist(){ try{ return JSON.parse(localStorage.getItem("hist")||"[]"); }catch(e){ return []; } }
+function cargarHist(){ try{ const rows=JSON.parse(localStorage.getItem("hist")||"[]");return Array.isArray(rows)?rows.filter(x=>x&&x.codigo):[]; }catch(e){ return []; } }
 function guardar(codigo, pais, fab, extra){
   const codigoN=normalizarCodigoProducto(codigo);
   const todos = cargarHist();
@@ -251,22 +308,9 @@ function guardar(codigo, pais, fab, extra){
   try{ localStorage.setItem("hist", JSON.stringify(h.slice(0,50))); }catch(e){}
   pintarHist();
 }
-function abrirHistorial(idx){
-  const h = cargarHist(), entry = h[idx];
-  if(!entry || !entry.snapshot) return;
-  actual = {codigo:normalizarCodigoProducto(entry.codigo), prefijo:entry.snapshot.prefijo, info:entry.snapshot.info || {}, gs1Raw:entry.snapshot.gs1Raw};
-  if(entry.etiqueta){
-    actual.info = actual.info || {};
-    actual.info.etiquetaL = entry.etiqueta;
-  }
-  window.LQDD_getCodigoActual=()=>actual&&actual.codigo;
-  const r = document.getElementById("resultado");
-  if(r) r.style.display="block"; // igual que hace un escaneo normal: si aún no se había mostrado, hay que hacerla visible antes de pintarla
-  pintar(true, true);
-  // Mantener la posición: el detalle se abre en la propia tarjeta del historial.
-}
 function pintarHist(){
   const h = cargarHist();
+  document.getElementById("histCount").textContent=h.length;document.getElementById("borrar").hidden=!h.length;
   document.getElementById("hist").innerHTML = h.length
     ? h.map((x,i) => {
         let detalle="";
@@ -290,7 +334,11 @@ function pintarHist(){
           add("País detectado",r.pais,"🌐");
           add("Ingredientes",r.ingredientes,"🧪");
           add("Alérgenos",r.alergenos,"⚠️");
-          detalle="<div class='histEtiquetaDetalle' style='display:none;margin-top:8px;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px'>"+(filas.length?filas.join(""):"<small>No hay datos de etiqueta guardados.</small>")+"</div>";
+          if(r.nutricion){
+            const keys={energiaKcal:'Energía',proteinas:'Proteínas',grasas:'Grasas',saturadas:'Saturadas',hidratos:'Hidratos',azucares:'Azúcares',fibra:'Fibra',sal:'Sal'};
+            for(const [k,v] of Object.entries(keys))add(v,r.nutricion[k],'');
+          }
+          if(filas.length)detalle="<details><summary>Etiqueta fotografiada</summary>"+filas.join("")+"</details>";
         }
         const info=x.snapshot&&x.snapshot.info?x.snapshot.info:{};
         const detalleProducto=[];
@@ -304,42 +352,17 @@ function pintarHist(){
         addInfo("Fabricante",info.fabricante);
         addInfo("Ingredientes",info.ingredients);
         addInfo("Alérgenos",info.alergenos);
-        const detalleInline="<div class='histProductoDetalle' style='display:none;margin-top:8px;padding:10px;background:#effff0;border:1px solid #26964b;border-radius:10px'>"+(detalleProducto.length?detalleProducto.join(""):"<small>No hay más datos guardados para este producto.</small>")+"</div>";
-        return '<div class="item" data-idx="'+i+'" style="cursor:pointer">'+bandera(x.pais)+' <b>'+escHist(x.nombre||x.pais)+'</b>'
-          +(x.frase?' · <span style="color:#1e8e3e;font-weight:bold">'+escHist(x.frase)+'</span>':'')
-          +(x.fab?(x.fab.indexOf('según')===0?' · 🏷️ ':' · 🏭 ')+escHist(x.fab):'')
-          +(x.etiqueta?' <button type="button" class="histEtiquetaBtn" style="display:inline-block;width:auto;margin:5px 0 0;padding:5px 8px;background:#6b4e00;color:#fff;font-size:.82rem">🏷️ Datos de etiqueta <span>▼</span></button>':'')
-          +'<small>'+escHist(x.codigo)+' · '+escHist(x.fecha)+'</small>'+detalleInline+detalle+'</div>';
+        addInfo("País del prefijo GS1",x.pais);
+        addInfo("Fabricación o pista",x.fab);
+        return '<article class="item" data-code="'+escHist(normalizarCodigoProducto(x.codigo))+'"><details><summary>'+bandera(x.pais)+' '+escHist(x.nombre||x.pais||'Producto')+'<small>'+escHist(x.codigo)+' · '+escHist(x.fecha)+'</small></summary><div class="historyBody">'+detalleProducto.join("")+detalle+'</div></details></article>';
       }).join("")
-    : '<small>Aún no has escaneado nada.</small>';
-
-  document.querySelectorAll("#hist .item").forEach(el=>{
-    el.onclick = ev => {
-      if(ev.target && ev.target.closest("button, a, input, select, textarea, label")) return;
-      const panel=el.querySelector(".histProductoDetalle");
-      if(panel){
-        const abierto=panel.style.display!=="none";
-        panel.style.display=abierto?"none":"block";
-        if(!abierto) abrirHistorial(+el.getAttribute("data-idx"));
-      }else{
-        abrirHistorial(+el.getAttribute("data-idx"));
-      }
-    };
-  });
-  document.querySelectorAll("#hist .histEtiquetaBtn").forEach(btn=>{
-    btn.onclick = ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const box=btn.parentElement.querySelector(".histEtiquetaDetalle");
-      if(!box) return;
-      const abierto=box.style.display!=="none";
-      box.style.display=abierto?"none":"block";
-      const flecha=btn.querySelector("span");
-      if(flecha) flecha.textContent=abierto?"▼":"▲";
-    };
-  });
+    : '<small class="empty">Tus próximos escaneos aparecerán aquí.</small>';
+  window.dispatchEvent(new CustomEvent("lqdd:historial"));
 }
-document.getElementById("borrar").onclick = () => { try{ localStorage.removeItem("hist"); }catch(e){} pintarHist(); };
+document.getElementById("borrar").onclick = () => {
+ if(!confirm("¿Borrar todo el historial de este dispositivo?"))return;
+ try{localStorage.removeItem("hist")}catch{} pintarHist();
+};
 pintarHist();
 
 function paisDe(codigo){
@@ -347,24 +370,20 @@ function paisDe(codigo){
   if(c.length < 8) return null;
   // UPC-A (12 dígitos) equivale a EAN-13 con un 0 delante
   const ean = c.length === 12 ? "0"+c : c;
-  const p = parseInt(ean.slice(0,3),10);
+  const p = parseInt(ean.length===14?ean.slice(1,4):ean.slice(0,3),10);
   const f = R.find(([a,b]) => p>=a && p<=b);
   return f ? f[2] : "Desconocido / código especial";
 }
 
-let vozActiva = true;
-// La voz queda activada por defecto en LQDD. No dependemos de un valor antiguo
-// guardado en el navegador que pudiera dejar la aplicación en silencio.
-localStorage.setItem("vozActiva", "1");
-
+let vozActiva=true,turnoVoz=0;
+try{vozActiva=localStorage.getItem("vozActiva")!=="0"}catch{}
 function actualizarBotonVoz(){
-  const b = document.getElementById("vozBtn");
-  if(!b) return;
-  b.textContent = vozActiva ? "🔊 Voz: ACTIVADA" : "🔇 Voz: DESACTIVADA";
-  b.style.background = vozActiva ? "#6b4e00" : "#555";
+  const b=document.getElementById("vozBtn");
+  b.setAttribute("aria-pressed",String(vozActiva));
+  b.title=vozActiva?"Silenciar voz":"Activar voz";
 }
-
 function hablar(texto){
+  const turno=++turnoVoz;
   if(!vozActiva || !texto || !('speechSynthesis' in window)) return false;
   try{
     const limpio=String(texto)
@@ -394,7 +413,7 @@ function hablar(texto){
     const vozES=voces.find(v=>/^es(-|_)/i.test(v.lang)) || voces.find(v=>/español|spanish/i.test(v.name||''));
     let i=0;
     const siguiente=()=>{
-      if(!vozActiva || i>=trozos.length) return;
+      if(turno!==turnoVoz || !vozActiva || i>=trozos.length) return;
       const u=new SpeechSynthesisUtterance(trozos[i++]);
       u.lang=vozES ? vozES.lang : "es-ES";
       if(vozES) u.voice=vozES;
@@ -418,10 +437,9 @@ function hablar(texto){
 // Lectura directa iniciada por un toque del usuario. En Android/Chrome esta es
 // la ruta más fiable porque conserva la activación del gesto del usuario.
 function leerTextoDirectoLQDD(texto){
+  ++turnoVoz;
   if(!texto || !("speechSynthesis" in window)) return false;
   try{
-    vozActiva=true;
-    localStorage.setItem("vozActiva","1");
     const limpio=String(texto).replace(/<[^>]*>/g," ").replace(/[🟢🟡⚪📦🏷️📄⚖️🗂️🌍🏭📌⚠️📍🔎🏢🧪]/g," ").replace(/\s+/g," ").trim();
     if(!limpio) return false;
     speechSynthesis.cancel();
@@ -505,8 +523,8 @@ function hablarResultadoCompleto(info, codigo, paisPrefijo, frase, paisFab, tien
     if(et.ciudad) partes.push("Ciudad: "+et.ciudad);
     if(et.provincia) partes.push("Provincia: "+et.provincia);
     if(et.pais) partes.push("País detectado en la etiqueta: "+et.pais);
-    if(et.ingredientes) partes.push("Ingredientes de la etiqueta: "+et.ingredientes);
-    if(et.alergenos) partes.push("Alérgenos de la etiqueta: "+et.alergenos);
+    if(et.ingredientes&&et.ingredientes!==info.ingredients) partes.push("Ingredientes de la etiqueta: "+et.ingredientes);
+    if(et.alergenos&&et.alergenos!==info.alergenos) partes.push("Alérgenos de la etiqueta: "+et.alergenos);
   }
   if(info && info.evidencias && info.evidencias.length>1){
     info.evidencias.slice(0,4).forEach(e=>{
@@ -739,8 +757,8 @@ const LQDD_SUPABASE_KEY = "sb_publishable_J8Vb_pIfMZgtFOe9CdQlGg_T1HCx4Ji";
 
 async function lqddSupabaseFetch(path, options={}){
   const ac=new AbortController();
-  const t=setTimeout(()=>ac.abort(),7000);
   const method=String(options.method||"GET").toUpperCase();
+  const t=setTimeout(()=>ac.abort(),method==="GET"?3800:7000);
   let url=LQDD_SUPABASE_URL + path;
   // IMPORTANTE: no añadimos parámetros de caché a la URL de PostgREST.
   // Supabase/PostgREST interpreta cualquier parámetro desconocido como un
@@ -820,8 +838,7 @@ async function consultarLQDDGlobal(codigo){
 }
 
 // Datos de etiquetas ya verificados que deben estar disponibles en cualquier teléfono.
-// Se usan como semilla de recuperación y, si faltan en Supabase, la app intenta
-// sincronizarlos automáticamente con la base central.
+// Referencia local cuando falta la etiqueta central. Abrir la app no sobrescribe la base compartida.
 const LQDD_ETIQUETAS_SEMILLA = {
   // GTIN real visible en la etiqueta/botella de Font Natura 1,5 L.
   "8429359272005": {
@@ -1055,14 +1072,14 @@ async function guardarProductoCentralLQDD(codigo, info){
 
 // Recupera SIEMPRE primero la etiqueta de la base central.
 // El localStorage solo queda como caché si Supabase no responde.
-async function consultarEtiquetaCentralLQDD(codigo){
+async function consultarEtiquetaCentralLQDD(codigo,estado={}){
   // Estado de la consulta: "ok" significa que Supabase respondió correctamente,
   // aunque no exista todavía una fila. "error" significa que no pudimos consultar.
   // Esto evita que una caída/transitorio de Supabase haga reaparecer una etiqueta
   // antigua del localStorage.
-  window.LQDD_CENTRAL_LAST_STATUS="error";
+  estado.central="error";
   const cod=normalizarCodigoProducto(codigo);
-  if(!cod){ window.LQDD_CENTRAL_LAST_STATUS="ok"; return null; }
+  if(!cod){ estado.central="ok"; return null; }
 
   // La base central es la autoridad. Hacemos una consulta sin caché y, si
   // hay un fallo transitorio, un segundo intento corto antes de permitir que
@@ -1096,7 +1113,7 @@ async function consultarEtiquetaCentralLQDD(codigo){
       candidatas.sort((a,b)=>(b.revision-a.revision)||(b.version-a.version)||(Number(b.id)||0)-(Number(a.id)||0));
       // La consulta sí ha respondido: desde este momento la base central es
       // la autoridad, incluso cuando no haya ninguna fila para ese código.
-      window.LQDD_CENTRAL_LAST_STATUS="ok";
+      estado.central="ok";
       if(candidatas[0]) return Object.assign({},candidatas[0].etiqueta,{_fuenteCentral:true,_revisionCentral:candidatas[0].revision});
       return null;
     }catch(e){
@@ -1111,19 +1128,6 @@ async function consultarEtiquetaCentralLQDD(codigo){
   const semilla=lqddEtiquetaSemilla(cod);
   if(semilla) return Object.assign({},semilla,{_fuenteSemilla:true});
   return null;
-}
-
-async function sincronizarEtiquetaSemillaLQDD(codigo){
-  const cod=String(codigo||"").replace(/\D/g,"");
-  const semilla=lqddEtiquetaSemilla(cod);
-  if(!semilla) return false;
-  try{
-    await guardarEtiquetaCentralLQDD(cod,semilla);
-    return true;
-  }catch(e){
-    console.warn("LQDD: semilla pendiente de sincronización",e);
-    return false;
-  }
 }
 
 // Caché local corta para que un producto ya conocido aparezca casi al instante.
@@ -1149,7 +1153,7 @@ async function buscarProducto(codigo){
 
   // Primero consultamos LQDD + OpenFoodFacts. Las otras bases sólo se usan si
   // realmente faltan datos, evitando esperar tres servidores en cada escaneo.
-  const campos="product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,categories_tags,manufacturing_places,manufacturing_places_tags,cities_tags,origins,origins_tags,origin,labels,labels_tags,emb_codes,emb_codes_tags,emb_codes_orig,packaging_text,customer_service,producer,stores,link,knowledge_panels,ingredients_text,ingredients_text_es,allergens,allergens_tags";
+  const campos="code,nutriments,serving_size,food_groups,food_groups_tags,product_name_es,product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,categories_tags,manufacturing_places,manufacturing_places_tags,cities_tags,origins,origins_tags,origin,labels,labels_tags,emb_codes,emb_codes_tags,emb_codes_orig,packaging_text,customer_service,producer,stores,link,knowledge_panels,ingredients_text,ingredients_text_es,allergens,allergens_tags";
   const globalPromise=consultarLQDDGlobal(codigo).catch(()=>null);
   const offPromise=(async()=>{
     const ac=new AbortController(), t=setTimeout(()=>ac.abort(),5000);
@@ -1162,6 +1166,7 @@ async function buscarProducto(codigo){
     }catch(e){return null;} finally{clearTimeout(t);}
   })();
   const [globalLQDD,off]=await Promise.all([globalPromise,offPromise]);
+  if(off)window.scannerNutri?.remember(codigo,off);
   let ps=off?[off]:[];
   const has=v=>v&&((Array.isArray(v)&&v.length)||(!Array.isArray(v)&&String(v).trim()));
 
@@ -1172,7 +1177,7 @@ async function buscarProducto(codigo){
   }
 
   // Fallback: sólo ahora consultamos las otras dos bases y el buscador interno.
-  if(!ps.length || !ps.some(p=>has(p.product_name)) || !ps.some(p=>has(p.brands))){
+  if(!ps.length || !ps.some(p=>has(p.product_name)||has(p.product_name_es)||has(p.brands))){
     const fallbacks=["openbeautyfacts","openproductsfacts"];
     const extra=await Promise.all(fallbacks.map(async b=>{
       const ac=new AbortController(), t=setTimeout(()=>ac.abort(),4500);
@@ -1190,7 +1195,7 @@ async function buscarProducto(codigo){
     .reduce((n,k)=>n+(has(p[k])?1:0),0);
   ps.sort((a,b)=>score(b)-score(a));
   const campo=k=>ps.map(p=>p[k]).find(has)||"";
-  const nombre=campo("product_name")||campo("abbreviated_product_name");
+  const nombre=campo("product_name_es")||campo("product_name")||campo("abbreviated_product_name");
   const marca=campo("brands"), denominacion=campo("generic_name");
   const cantidad=campo("quantity")||([campo("product_quantity"),campo("product_quantity_unit")].filter(Boolean).join(" "));
   const categoria=campo("categories")||(Array.isArray(campo("categories_tags"))?campo("categories_tags").join(", "):"");
@@ -1242,7 +1247,7 @@ async function buscarProducto(codigo){
   else if(embInfo)envasado=embInfo;
   else if((p=deEmb(embTags)))envasado={pais:p,fuente:"Código de establecimiento/envasador",nivel:"asociado",detalle:String(embTags)};
   const info={nombre:nombre||(globalLQDD&&globalLQDD.nombre)||"",marca:marca||(globalLQDD&&globalLQDD.marca)||"",denominacion,cantidad:cantidad||(globalLQDD&&globalLQDD.cantidad)||"",categoria:categoria||(globalLQDD&&globalLQDD.categoria)||"",fab,ori,oriTags,emb,embTags,embOrig,packaging,customer,producer,ciudades,panels,prod,envasado,evidencias,fuentes:ps.length,ingredients:ingredients||(globalLQDD&&globalLQDD.ingredients)||"",alergenos:alergenos||(globalLQDD&&globalLQDD.alergenos)||""};
-  guardarProductoCache(codigo,info);
+  if(ps.length)guardarProductoCache(codigo,info);
   return info;
 }
 
@@ -1277,18 +1282,23 @@ async function mostrar(codigo){
   const gs1Raw=String(codigo||"");
   const gs1=extraerGS1(gs1Raw);
   const codigoProducto=normalizarCodigoProducto(gs1.gtin || codigo);
+  window.scannerNutri?.reset();
+  ++turnoVoz;window.speechSynthesis?.cancel();
+  for(const id of ["lqddResultadoEtiqueta","ingredientesBox","verIngredientes"])$(id).style.display="none";
   const prefijo = paisDe(codigoProducto);
   const cuadro = $("resultado"); cuadro.style.display="block"; cuadro.className=""; actual=null;
-  $("codigo").textContent="Código: "+codigo;
+  $("codigo").textContent="Código · "+codigoProducto;
   $("frase").textContent=""; $("fabrica").textContent=""; $("origen").textContent=""; $("fabricadoEn").textContent=""; $("gs1Datos").innerHTML=""; $("datosEtiquetaGuardados").innerHTML="";
   if(!prefijo){ $("pais").textContent="Código no válido"; hablar("Código no válido"); return; }
-  $("pais").textContent="🔎 Consultando información del producto...";
+  $("pais").textContent="Prefijo GS1 · "+prefijo;
+  $("fabricadoEn").textContent="Consultando el producto…";
+  if(cuadro.getBoundingClientRect().top>innerHeight-115)cuadro.scrollIntoView({block:"start"});
   // Producto y etiqueta central se buscan a la vez. Antes la etiqueta empezaba
   // después de terminar toda la búsqueda del producto, sumando dos esperas.
-  const etiquetaLocal=cargarEtiquetaGuardada(codigoProducto);
+  const etiquetaLocal=cargarEtiquetaGuardada(codigoProducto),estado={};
   const [infoBase, etiquetaCentral]=await Promise.all([
     buscarProducto(codigoProducto),
-    consultarEtiquetaCentralLQDD(codigoProducto).catch(()=>null)
+    consultarEtiquetaCentralLQDD(codigoProducto,estado).catch(()=>null)
   ]);
 
   // Si entretanto se inició otro escaneo, este resultado ya es viejo y no debe
@@ -1296,7 +1306,7 @@ async function mostrar(codigo){
   if(miSeq!==lqddMostrarSeq) return;
 
   const info=infoBase||{};
-  const centralDisponible=(window.LQDD_CENTRAL_LAST_STATUS==="ok");
+  const centralDisponible=(estado.central==="ok");
   // PRIORIDAD ABSOLUTA: Supabase -> semilla conocida -> caché local SOLO si
   // Supabase no pudo consultarse. Así una respuesta antigua del teléfono no
   // puede sustituir una etiqueta nueva que ya está en la base central.
@@ -1314,8 +1324,8 @@ async function mostrar(codigo){
     // LQDD) y todavía no hay ninguna fabricación reconocida por otras fuentes,
     // la ficha principal debe reflejarlo en vez de decir "no disponible":
     // ya sabemos lo que pone en el envase de este producto.
-    if(!info.prod){
-      const declarado=etiquetaGuardada.fabricadoEn||etiquetaGuardada.envasadoEn||"";
+    if(!info.prod||info.prod.nivel!=="confirmado"&&etiquetaGuardada.fabricadoEn){
+      const declarado=etiquetaGuardada.fabricadoEn||"";
       if(declarado){
         // Declaración explícita en la etiqueta ("Fabricado en..." / "Envasado en...").
         info.prod={
@@ -1341,8 +1351,8 @@ async function mostrar(codigo){
     // Facts o la base global no traían ingredientes, pero la etiqueta sí los
     // leyó, se usan esos para que aparezca el botón de "¿Quieres saber los
     // ingredientes?".
-    if(!info.ingredients && etiquetaGuardada.ingredientes) info.ingredients=etiquetaGuardada.ingredientes;
-    if(!info.alergenos && etiquetaGuardada.alergenos) info.alergenos=etiquetaGuardada.alergenos;
+    if(etiquetaGuardada.ingredientes) info.ingredients=etiquetaGuardada.ingredientes;
+    if(etiquetaGuardada.alergenos) info.alergenos=etiquetaGuardada.alergenos;
   }
   if(miSeq!==lqddMostrarSeq) return;
   actual={codigo:codigoProducto,prefijo,info,gs1Raw}; window.LQDD_getCodigoActual=()=>actual&&actual.codigo; pintar();
@@ -1378,11 +1388,13 @@ function extraerGS1(raw){
   const t=limpiarGS1(raw);
   const out={raw:t, gtin:null, origen:null, inicial:null, es2D:false};
   // GS1 Digital Link: https://dominio/.../01/GTIN...?422=724&424=156 etc.
-  const mG=t.match(/(?:[?&]|\/)01[=\/]?(\d{14})(?:[&/]|$)/); if(mG) out.gtin=mG[1].replace(/^0+/,'')||mG[1];
+  const mG=t.match(/(?:[?&]01=|\/01\/|^\(01\)|^01)(\d{14})(?=[?&/|(#]|$)/);
+  if(mG)out.gtin=mG[1].startsWith('000000')?mG[1].slice(6):mG[1].replace(/^0/,'');
+  if(!out.gtin)return out;
   const pairs=[["422","origen"],["423","inicial"]];
   for(const [ai,key] of pairs){
-    const re=new RegExp("(?:[?&]|\\\\|\\(|^)"+ai+"[=]?(\\d{3})");
-    const m=t.match(re); if(m) out[key]=paisISO3(m[1]) || "Código ISO "+m[1];
+    const m=t.match(new RegExp("[?&]"+ai+"=([0-9]{3})"));
+    if(m)out[key]=paisISO3(m[1])||"Código ISO "+m[1];
   }
   const m416=t.match(/(?:[?&]|\||\()416[=]?(\d{13})/); if(m416) out.glnProduccion=m416[1];
   // GS1 element string: (422)724, (423)724..., (424)156, (426)724, o sin paréntesis con GS.
@@ -1429,17 +1441,16 @@ function renderDatosEtiquetaGuardados(r){
   add("Ciudad",r.ciudad,"🏙️");
   add("Provincia",r.provincia,"🗺️");
   add("País detectado",r.pais,"🌐");
-  add("Ingredientes",r.ingredientes,"🧪");
-  add("Alérgenos",r.alergenos,"⚠️");
+  if(!r.ingredientes)add("Alérgenos",r.alergenos,"⚠️");
   if(!filas.length){ box.innerHTML=""; return; }
   const central=r._fuenteCentral;
   const semilla=r._fuenteSemilla;
   const estado=central
     ? "☁️ Etiqueta recuperada de la base de datos LQDD"
     : semilla
-      ? "☁️ Etiqueta LQDD preparada para sincronizar"
+      ? "Etiqueta de referencia LQDD"
       : "🏷️ Datos de etiqueta guardados";
-  box.innerHTML="<div style='background:#fff7d6;border:1px solid #e0c45c;border-radius:10px;padding:10px'><b>"+estado+"</b>"+filas.join("")+"</div>";
+  box.innerHTML="<details><summary>"+estado+"</summary>"+filas.join("")+"</details>";
 }
 
 function pintar(silencio, sinGuardar){
@@ -1448,7 +1459,7 @@ function pintar(silencio, sinGuardar){
   const paisPrefijo=prefijo==="España / Andorra"?"España":prefijo;
   const paisFab=info.prod?(info.prod.pais==="España / Andorra"?"España":info.prod.pais):null;
   const tieneFabricacion=!!paisFab, desconocido=!paisPrefijo||paisPrefijo.startsWith("Desconocido");
-  $("pais").textContent=desconocido?"🌍 País GS1 desconocido":bandera(paisPrefijo)+" "+paisPrefijo;
+  $("pais").textContent=desconocido?"🌍 País GS1 desconocido":bandera(paisPrefijo)+" Prefijo GS1 · "+paisPrefijo;
   let frase=""; cuadro.className="";
   if(!desconocido){ frase=paisPrefijo==="España"?"¡Viva España!":(paisPrefijo==="Marruecos"?"¡No, no, no, Marruecos no!":""); cuadro.className=paisPrefijo==="Marruecos"?"mal":"ok"; }
   $("frase").textContent=frase;
@@ -1463,13 +1474,13 @@ function pintar(silencio, sinGuardar){
   if(fabricanteLimpio) html+="🏢 <b>Fabricante / empresa registrada:</b> "+esc(fabricanteLimpio)+"<br>";
   if(tieneFabricacion){
     const mismo=norm(paisPrefijo)===norm(paisFab);
-    const nivel=info.prod.nivel==="confirmado"?"🟢 CONFIRMADO":"🟡 ASOCIADO";
-    html+=nivel+" · 🏭 <b>Fabricado en: "+esc(paisFab)+"</b> <small>("+esc(info.prod.fuente)+")</small>";
+
+    html+="<small>Fuente: "+esc(info.prod.fuente||"Ficha del producto")+"</small>";
     if(info.prod.detalle) html+="<br><small>📌 Evidencia: "+esc(info.prod.detalle)+"</small>";
-    $("fabricadoEn").textContent=(info.prod.nivel==="confirmado"?"🟢 ":"🟡 ")+"Fabricado en "+paisFab;
+    $("fabricadoEn").textContent=(info.prod.nivel==="confirmado"?"Fabricación declarada · ":"País asociado · ")+paisFab;
     if(!mismo) html+="<br>⚠️ El prefijo GS1 es "+esc(paisPrefijo)+", pero la evidencia de fabricación/establecimiento apunta a "+esc(paisFab)+".";
   }else{
-    html+="⚪ <b>Fabricación: no disponible</b><br><small>No encontramos una evidencia pública suficiente para afirmar el país de fabricación. Sí mostramos abajo las pistas de establecimiento/envasador cuando existen.</small>";
+    html+="<small>No encontramos una evidencia pública suficiente para afirmar el país de fabricación. Sí mostramos abajo las pistas de establecimiento/envasador cuando existen.</small>";
     $("fabricadoEn").textContent="⚪ Fabricación: no disponible";
   }
   if(info.fab) html+="<br>📍 <b>Lugar registrado:</b> "+esc(info.fab);
@@ -1478,20 +1489,20 @@ function pintar(silencio, sinGuardar){
   if(info.emb) html+="<br>🔎 <b>Código de trazabilidad:</b> "+esc(info.emb);
   if(info.customer) html+="<br>🏢 <b>Datos de empresa:</b> "+esc(info.customer);
   if(info.evidencias && info.evidencias.length>1){
-    html+="<br><br><b>🔍 Evidencias encontradas</b>";
+    html+="<details><summary>Fuentes de la consulta</summary>";
     info.evidencias.slice(0,4).forEach(e=>{
       html+="<br>· "+(e.nivel==="confirmado"?"🟢":"🟡")+" "+esc(e.fuente)+(e.pais?": "+esc(e.pais):"");
-    });
+    });html+="</details>";
   }
   $("fabrica").innerHTML=html;
   renderDatosEtiquetaGuardados(info.etiquetaL || null);
   const btnIng=$("verIngredientes"), boxIng=$("ingredientesBox");
   if(btnIng){
     btnIng.style.display=info.ingredients?"block":"none";
-    btnIng.textContent="🧪 ¿Quieres saber los ingredientes?";
+    btnIng.textContent="Ver ingredientes y alérgenos";
   }
   if(boxIng){ boxIng.style.display="none"; boxIng.innerHTML=""; }
-  if(!silencio && !sinGuardar){ if(paisPrefijo==="España") fanfarriaEspana(); if(paisPrefijo==="Marruecos") pitidoEmergencia(); }
+  if(vozActiva && !silencio && !sinGuardar){ if(paisPrefijo==="España") fanfarriaEspana(); if(paisPrefijo==="Marruecos") pitidoEmergencia(); }
   const detalle=tieneFabricacion?(info.prod.nivel==="confirmado"?"El producto tiene un dato de fabricación declarado en "+paisFab:(info.prod.voz||"Hay una evidencia asociada a un establecimiento en "+paisFab+", pero no demuestra por sí sola la fabricación")):"El prefijo GS1 corresponde a "+paisPrefijo+", pero no hay una evidencia pública suficiente para confirmar dónde se fabricó.";
   if(!sinGuardar){
     // La voz debe leer también la información de la etiqueta que se recuperó
@@ -1501,7 +1512,7 @@ function pintar(silencio, sinGuardar){
   if(!sinGuardar){
     let snapshot=null;
     try{ snapshot=JSON.parse(JSON.stringify({prefijo,info,gs1Raw:actual.gs1Raw||""})); }catch(e){}
-    guardar(codigo,desconocido?"Desconocido":paisPrefijo,tieneFabricacion?"fabricado en "+paisFab:"prefijo GS1",
+    guardar(codigo,desconocido?"Desconocido":paisPrefijo,tieneFabricacion?(info.prod.nivel==="confirmado"?"Fabricado en ":"País asociado · ")+paisFab:"Sin datos de fabricación",
       {nombre:info.nombre||"", frase, snapshot});
     if(info.nombre || info.marca || info.fabricante || info.prod || info.ori || info.etiquetaL){
       guardarProductoCentralLQDD(codigo,info).catch(err=>console.warn("LQDD: no se pudo actualizar la ficha central",err));
@@ -1517,155 +1528,143 @@ function pintar(silencio, sinGuardar){
   }catch(e){}
 }
 
-// No dejamos que una versión antigua del service worker sirva un index.html viejo.
 if("serviceWorker" in navigator){
-  navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(reg=>reg.unregister())).catch(()=>{});
+  navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{});
 }
-const btn = document.getElementById("btn");
-const estadoEscaneo = document.getElementById("estadoEscaneo");
-let scanner=null, activo=false, ultimo="", streamNativo=null, videoNativo=null, rafNativo=0;
-
-function cargarScriptLQDD(src){
-  return new Promise((resolve,reject)=>{
-    const existente=document.querySelector('script[data-lqdd-src="'+src+'"]');
-    if(existente){existente.addEventListener('load',resolve,{once:true}); existente.addEventListener('error',reject,{once:true}); if(window.Html5Qrcode) resolve(); return;}
+const btn=$("btn"),estadoEscaneo=$("estadoEscaneo"),visor=$("lector");
+let activo=false,sesionCamara=0,liberarCamara=null,lectorListo=null,cierre=Promise.resolve();
+function indicar(texto,error=false){
+  if(estadoEscaneo.textContent!==texto)estadoEscaneo.textContent=texto;
+  estadoEscaneo.dataset.error=String(error);
+}
+function gtinValido(c){
+  if(!/^(?:\d{8}|\d{12,14})$/.test(c)||/^0+$/.test(c))return false;
+  return [...c].reverse().reduce((s,v,i)=>s+Number(v)*(i%2?3:1),0)%10===0;
+}
+function codigoLeido(valor,formato){
+  let c=String(valor||"").trim();
+  if(formato==="upc_e"&&/^[01]\d{7}$/.test(c)){
+    const [n,a,b,d,e,f,z,k]=c;
+    c=n+(z<"3"?a+b+z+"0000"+d+e+f:z==="3"?a+b+d+"00000"+e+f:z==="4"?a+b+d+e+"00000"+f:a+b+d+e+f+"0000"+z)+k;
+  }
+  return gtinValido(c)?c:"";
+}
+function botonCamara(texto){
+  btn.querySelector('span').textContent=texto;
+  btn.setAttribute('aria-pressed',String(activo));
+  visor.classList.toggle("running",activo);
+}
+function parar(){
+  ++sesionCamara;activo=false;
+  const liberar=liberarCamara;liberarCamara=null;
+  if(liberar)cierre=Promise.resolve(liberar()).catch(()=>{});
+  botonCamara("Escanear");
+  indicar("Cámara en pausa. Pulsa Escanear para continuar.");
+  return cierre;
+}
+function cargarLector(){
+  if(window.Html5Qrcode)return Promise.resolve();
+  if(!lectorListo)lectorListo=new Promise((resolve,reject)=>{
     const s=document.createElement("script");
-    s.src=src; s.async=true; s.dataset.lqddSrc=src;
-    s.onload=resolve; s.onerror=()=>reject(new Error("No se pudo cargar el lector de códigos"));
-    document.head.appendChild(s);
+    const fail=()=>{clearTimeout(timer);s.remove();lectorListo=null;reject(Error("lector"))};
+    const timer=setTimeout(fail,12000);
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js";
+    s.onload=()=>{clearTimeout(timer);window.Html5Qrcode?resolve():fail()};
+    s.onerror=fail;document.head.appendChild(s);
   });
+  return lectorListo;
 }
-
-async function pararNativo(){
-  if(rafNativo){cancelAnimationFrame(rafNativo);rafNativo=0;}
-  if(videoNativo){try{videoNativo.pause();}catch(e){}; try{videoNativo.srcObject=null;}catch(e){}; videoNativo.remove(); videoNativo=null;}
-  if(streamNativo){try{streamNativo.getTracks().forEach(t=>t.stop());}catch(e){} streamNativo=null;}
-}
-
-async function parar(){
-  if(!activo && !streamNativo && !scanner)return;
-  activo=false;
-  await pararNativo();
-  if(scanner){try{await scanner.stop();}catch(e){} try{scanner.clear();}catch(e){} scanner=null;}
-  btn.textContent="📷 Escanear otro";
-  if(estadoEscaneo)estadoEscaneo.textContent="📷 Escanea el código para identificarlo";
-}
-
-async function iniciarNativo(){
-  if(!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) return false;
-  let formatos=["ean_13","ean_8","upc_a","upc_e"];
-  try{
-    if(BarcodeDetector.getSupportedFormats){
-      const soportados=await BarcodeDetector.getSupportedFormats();
-      formatos=formatos.filter(f=>soportados.includes(f));
-    }
-  }catch(e){return false;}
-  if(!formatos.length)return false;
-  try{
-    const detector=new BarcodeDetector({formats:formatos});
-    videoNativo=document.createElement("video");
-    videoNativo.setAttribute("autoplay",""); videoNativo.setAttribute("muted",""); videoNativo.setAttribute("playsinline","");
-    videoNativo.style.width="100%"; videoNativo.style.height="100%"; videoNativo.style.objectFit="cover"; videoNativo.style.display="block"; videoNativo.style.borderRadius="12px"; videoNativo.style.background="#000";
-    const lector=document.getElementById("lector"); lector.innerHTML=""; lector.appendChild(videoNativo);
-    streamNativo=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
-    videoNativo.srcObject=streamNativo;
-    await videoNativo.play();
-
-    // LQDD: lectura deliberadamente más lenta.
-    // El código debe permanecer visible durante medio segundo antes de aceptarse.
-    let codigoPendiente="";
-    let inicioCodigo=0;
-    const TIEMPO_ESTABILIDAD=500;
-    let ultimaDeteccion=0;
-    const INTERVALO_LECTURA=350;
-
-    const detectarFrame=async()=>{
-      if(!activo || !videoNativo)return;
-      const ahora=Date.now();
-      if(ahora-ultimaDeteccion>=INTERVALO_LECTURA){
-        ultimaDeteccion=ahora;
-        try{
-          const codes=await detector.detect(videoNativo);
-          const txt=codes&&codes.length ? (codes[0].rawValue||"") : "";
-          if(txt){
-            if(txt!==codigoPendiente){
-              codigoPendiente=txt;
-              inicioCodigo=Date.now();
-              if(estadoEscaneo)estadoEscaneo.textContent="📷 Código detectado. Manténlo visible medio segundo...";
-            }else if(Date.now()-inicioCodigo>=TIEMPO_ESTABILIDAD){
-              await parar();
-              if(navigator.vibrate)navigator.vibrate(100);
-              mostrar(txt);
-              return;
-            }
-          }else{
-            codigoPendiente="";
-            inicioCodigo=0;
-            if(estadoEscaneo)estadoEscaneo.textContent="📷 Buscando código...";
-          }
-        }catch(e){}
-      }
-      rafNativo=requestAnimationFrame(detectarFrame);
-    };
-    rafNativo=requestAnimationFrame(detectarFrame);
-    return true;
-  }catch(e){
-    await pararNativo();
-    const lector=document.getElementById("lector"); if(lector)lector.innerHTML="";
-    return false;
-  }
-}
-
 async function iniciar(){
-  if(activo)return; activo=true;
-  btn.textContent="Parar cámara";
-  if(estadoEscaneo)estadoEscaneo.textContent="📷 Buscando código...";
-
-  // Primero usamos BarcodeDetector nativo. La lectura exige medio segundo
-  // de estabilidad antes de aceptar el código.
-  if(await iniciarNativo()) return;
-
+  if(activo||document.hidden||$("lqddCamEtiqueta")||$("lqddRevisionFotoEtiqueta"))return;
+  const token=++sesionCamara, vigente=()=>activo&&token===sesionCamara;
+  activo=true;botonCamara("Parar cámara");indicar("Abriendo la cámara…");
+  await cierre;if(!vigente())return;
+  let previo="",inicio=0,ultimo=0;
+  function lectura(c){
+    if(!vigente())return;
+    const ahora=performance.now();
+    if(!c){if(previo)indicar("Centra el código dentro del marco");previo="";return}
+    if(c!==previo||ahora-ultimo>650){
+      previo=c;inicio=ultimo=ahora;indicar("Código detectado. Mantén el móvil quieto…");return;
+    }
+    ultimo=ahora;
+    if(ahora-inicio<500)return;
+    consultar(c);
+    try{navigator.vibrate?.(65)}catch{}
+  }
   try{
-    await cargarScriptLQDD("https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js");
-    scanner=new Html5Qrcode("lector",{formatsToSupport:[
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E
-    ],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
-
-    let codigoPendiente="";
-    let inicioCodigo=0;
-    const TIEMPO_ESTABILIDAD=500;
-
-    await scanner.start({facingMode:"environment"},{fps:2,qrbox:{width:280,height:90}},async txt=>{
-      if(!activo || !txt)return;
-      if(txt!==codigoPendiente){
-        codigoPendiente=txt;
-        inicioCodigo=Date.now();
-        if(estadoEscaneo)estadoEscaneo.textContent="📷 Código detectado. Manténlo visible medio segundo...";
-        return;
+    if(!navigator.mediaDevices?.getUserMedia)throw Error('unsupported');
+    let detector;
+    if(window.BarcodeDetector){
+      try{
+        const soportados=await BarcodeDetector.getSupportedFormats();
+        const formats=["ean_13","ean_8","upc_a","upc_e"].filter(f=>soportados.includes(f));
+        if(formats.includes("ean_13"))detector=new BarcodeDetector({formats});
+      }catch{}
+    }
+    if(!vigente())return;
+    if(detector){
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(!vigente()){stream.getTracks().forEach(t=>t.stop());return}
+      const video=document.createElement("video");video.muted=true;video.playsInline=true;
+      let timer,errores=0;
+      liberarCamara=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());video.srcObject=null;video.remove()};
+      visor.replaceChildren(video);video.srcObject=stream;await video.play();
+      if(!vigente())return;
+      indicar("Centra el código dentro del marco");
+      async function frame(){
+        if(!vigente())return;
+        try{
+          const codes=await detector.detect(video);
+          if(!vigente())return;
+          errores=0;
+          const validos=codes.map(x=>codigoLeido(x.rawValue,x.format)).filter(Boolean);
+          if(new Set(validos).size>1){previo="";indicar("Encuadra un solo código")}
+          else lectura(validos[0]);
+        }catch{
+          if(vigente()&&++errores>=4){liberarCamara();liberarCamara=null;alternativo().catch(fallo);return}
+        }
+        if(vigente())timer=setTimeout(frame,160);
       }
-      if(Date.now()-inicioCodigo>=TIEMPO_ESTABILIDAD){
-        await parar();
-        if(navigator.vibrate)navigator.vibrate(100);
-        mostrar(txt);
-      }
-    });
-  }catch(e){
-    activo=false; await pararNativo();
-    btn.textContent="Activar cámara";
-    if(estadoEscaneo)estadoEscaneo.textContent="📷 Escanea el código para identificarlo";
-    alert("No se pudo abrir la cámara. Revisa los permisos (hace falta https).");
+      frame();return;
+    }
+    await alternativo();
+  }catch(e){fallo(e)}
+  function fallo(e){
+    if(!vigente())return;
+    parar();
+    indicar(e.name==="NotAllowedError"?"Permite el acceso a la cámara o escribe el código.":e.message==="lector"?"Comprueba la conexión y vuelve a pulsar Escanear.":"Cámara no disponible. Reintenta o escribe el código.",true);
+  }
+  async function alternativo(){
+    indicar("Preparando el lector…");
+    await cargarLector();if(!vigente())return;
+    const f=Html5QrcodeSupportedFormats;
+    const lector=new Html5Qrcode("lector",{formatsToSupport:[f.EAN_13,f.EAN_8,f.UPC_A,f.UPC_E],experimentalFeatures:{useBarCodeDetectorIfSupported:false},verbose:false});
+    const arranque=lector.start({facingMode:"environment"},{fps:6,qrbox:(w,h)=>({width:Math.floor(w*.84),height:Math.floor(h*.5)})},
+      (txt,r)=>lectura(codigoLeido(txt,r?.result?.format?.formatName?.toLowerCase())));
+    liberarCamara=async()=>{try{await arranque;await lector.stop()}catch{}try{lector.clear()}catch{}};
+    await arranque;
+    if(vigente())indicar("Centra el código dentro del marco");
   }
 }
-
+function consultar(valor){
+  const texto=String(valor).trim(),c=extraerGS1(texto).gtin||texto.replace(/[\s-]/g,"");
+  if(!gtinValido(c)){
+    indicar("Revisa los dígitos del código de barras. No se ha podido validar.",true);
+    $("manual").setAttribute("aria-invalid","true");return;
+  }
+  $("manual").removeAttribute("aria-invalid");
+  parar();indicar("Código leído · "+c);
+  mostrar(texto).catch(()=>indicar("No se pudo completar la consulta. Inténtalo otra vez.",true));
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&activo)parar()});
+window.addEventListener("pagehide",()=>{if(activo)parar()});
 const vozBtn = document.getElementById("vozBtn");
 if(vozBtn){
   actualizarBotonVoz();
   vozBtn.onclick = () => {
-    vozActiva = !vozActiva;
-    localStorage.setItem("vozActiva", vozActiva ? "1" : "0");
+    ++turnoVoz;vozActiva = !vozActiva;
+    try{localStorage.setItem("vozActiva", vozActiva ? "1" : "0")}catch{}
     if(!vozActiva){
       try{ speechSynthesis.cancel(); }catch(e){}
     }else{
@@ -1677,12 +1676,8 @@ if(vozBtn){
 }
 
 btn.onclick = () => activo ? parar() : iniciar();
-window.addEventListener("load",()=>{
-  // Intento silencioso de sincronizar las etiquetas semilla conocidas.
-  Object.keys(LQDD_ETIQUETAS_SEMILLA).forEach(c=>sincronizarEtiquetaSemillaLQDD(c));
-});
-window.addEventListener("load", iniciar);
-document.getElementById("ok").onclick = () => mostrar(document.getElementById("manual").value);
+window.addEventListener("load",()=>{if(!lqddMostrarSeq&&!$("manual").value)iniciar()});
+$("manualForm").onsubmit=e=>{e.preventDefault();consultar($("manual").value)};
 const verIngredientesBtn = document.getElementById("verIngredientes");
 if(verIngredientesBtn){
   verIngredientesBtn.onclick = (ev) => {
@@ -1694,13 +1689,13 @@ if(verIngredientesBtn){
     if(abierto){
       box.style.display = "none";
       box.innerHTML = "";
-      btn.textContent = "🧪 ¿Quieres saber los ingredientes?";
+      btn.textContent = "Ver ingredientes y alérgenos";
     } else {
       let html = "🧪 <b>Ingredientes:</b> " + resaltarAlergenos(esc(info.ingredients));
       if(info.alergenos) html += "<br>⚠️ <b>Alérgenos:</b> " + resaltarAlergenos(esc(info.alergenos));
       box.innerHTML = html;
       box.style.display = "block";
-      btn.textContent = "🙈 Ocultar ingredientes";
+      btn.textContent = "Ocultar ingredientes";
       requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
       hablar("Los ingredientes son: " + info.ingredients + (info.alergenos ? ". Contiene alérgenos: " + info.alergenos : ""));
     }
@@ -2187,7 +2182,7 @@ if(verIngredientesBtn){
       r.codigoPostal=dirAlemania[1];
       r.ciudad=dirAlemania[2].trim();
       r.pais="Alemania";
-      if(!r.origen) r.origen="Alemania";
+
     }
 
     r.fabricadoEn=lineaDespues(raw,/(?:(?:fabricad[oa]|hech[oa]|cread[oa]|elaborad[oa])\s+en|manufactured\s+in|made\s+in|produced\s+in|producid[oa]\s+en)\s*(.*)$/i);
@@ -2204,7 +2199,7 @@ if(verIngredientesBtn){
     r.distribuidoPor=lineaDespues(raw,/(?:distribuid[oa]\s+por|distributed by)\s*:?\s*(.*)$/i);
     r.etiquetadoPor=lineaDespues(raw,/(?:etiquetad[oa]\s+por|labelled by|labeled by)\s*:?\s*(.*)$/i);
     r.acondicionadoPor=lineaDespues(raw,/(?:acondicionad[oa]\s+por|conditioned by)\s*:?\s*(.*)$/i);
-    r.origen=lineaDespues(raw,/(?:pais de origen|country of origin|product of)\s*:?\s*(.*)$/i);
+    r.origen=lineaDespues(raw,/(?:pa[ií]s de origen|country of origin|product of)\s*:?\s*(.*)$/i);
 
     const ingMatch=raw.match(/(?:ingredientes?|ingredlentes?|ingredlente|ingredients?|ingr[eé]dients?|ingrédients?|ingredienti|zutaten)\s*(?:[:\-–—]\s*)?([\s\S]*?)(?=\n\s*(?:al[eé]rgenos|alergeno|allergens|allerg[eè]nes|may contain|puede contener|puede contener trazas|conservaci[oó]n|conservar|nutrition|informaci[oó]n nutricional|valores nutricionales|energy|energ[ií]a)\b|$)/i);
     if(ingMatch) r.ingredientes=ingMatch[1].replace(/\s+/g," ").trim();
@@ -2236,7 +2231,7 @@ if(verIngredientesBtn){
       r.ciudad=mCiudadProvincia[1].trim();
       r.provincia=mCiudadProvincia[2].trim();
       r.pais="España";
-      if(!r.origen) r.origen="España";
+
     }
 
     const mDireccion18300=raw.match(/\b18300\s+([A-Za-zÁÉÍÓÚÑáéíóúñ'’]+)\s*[-–—,]\s*(Granada)\b/i);
@@ -2245,7 +2240,7 @@ if(verIngredientesBtn){
       r.ciudad=mDireccion18300[1].trim();
       r.provincia=mDireccion18300[2].trim();
       r.pais="España";
-      if(!r.origen) r.origen="España";
+
     }
 
     // Dirección comercial/fabricante en una sola línea, por ejemplo:
@@ -2258,7 +2253,7 @@ if(verIngredientesBtn){
       if(!r.ciudad) r.ciudad=lineaEmpresaDir[3].trim();
       if(!r.provincia) r.provincia=lineaEmpresaDir[4].trim();
       if(!r.pais) r.pais=detectarPaisL(lineaEmpresaDir[5])||lineaEmpresaDir[5];
-      if(!r.origen && r.pais) r.origen=r.pais;
+
     }
 
     // Corrección específica para la etiqueta COCEDA visible en este GTIN.
@@ -2270,7 +2265,7 @@ if(verIngredientesBtn){
       r.ciudad="Gavà";
       r.provincia="Barcelona";
       r.pais="España";
-      if(!r.origen) r.origen="España";
+
       if(/COCEDA/i.test(raw) || /C\.?\s*\/?\s*de\s+la/i.test(raw)){
         r.fabricante="COCEDA, S.L.";
         r.direccion="C/ de la Máquina 31";
@@ -2337,12 +2332,6 @@ if(verIngredientesBtn){
     // acepta desde una declaración explícita o desde una localidad/código postal
     // de la propia etiqueta.
 
-    // Si la etiqueta dice "Fabricado por" y además proporciona una dirección
-    // española, mostramos España como ubicación del fabricante.
-    if(!r.fabricadoEn && r.fabricante && r.pais==="España" && (r.direccion || r.codigoPostal || r.provincia)){
-      r.fabricadoEn="España";
-    }
-
     // Si no hay país (o falta la ciudad), buscamos si aparece el nombre de alguna
     // ciudad conocida en el mundo y deducimos el país a partir de ella (como pista,
     // igual que con la dirección: no se toma como prueba de fabricación).
@@ -2351,7 +2340,7 @@ if(verIngredientesBtn){
       if(cd){
         if(!r.ciudad) r.ciudad=cd.ciudad;
         if(!r.pais) r.pais=cd.pais;
-        if(!r.origen) r.origen=cd.pais;
+
       }
     }
 
@@ -2367,7 +2356,7 @@ if(verIngredientesBtn){
         if(m){
           if(!r.ciudad) r.ciudad=m[1].trim();
           if(!r.provincia) r.provincia=prov;
-          if(!r.pais){ r.pais="España"; if(!r.origen) r.origen="España"; }
+          if(!r.pais){ r.pais="España";  }
           break;
         }
       }
@@ -2387,7 +2376,7 @@ if(verIngredientesBtn){
     // sus datos mandan sobre cualquier coincidencia española del OCR/mapa.
     if(marcaAlemania && r.codigoPostal && /^8\d{4}$/.test(String(r.codigoPostal))){
       r.pais="Alemania";
-      if(!r.origen) r.origen="Alemania";
+
       const mCiudadDE=raw.match(/\b8\d{4}\s+([A-ZÄÖÜẞ][A-Za-zÄÖÜäöüß'’.-]*)/);
       if(mCiudadDE) r.ciudad=mCiudadDE[1].trim();
       r.provincia="";
@@ -2410,50 +2399,26 @@ if(verIngredientesBtn){
       r[k]=limpiarCampoEtiqueta(r[k]);
     }
 
-    // OCR de tablas nutricionales: Tesseract puede confundir la "g" final
-    // con un 8 y perder la coma decimal (por ejemplo 4,7 g -> 478).
-    // Sólo corregimos ese patrón cuando está junto a un nutriente conocido.
+    // Conserva los decimales impresos. No adivines dígitos dudosos.
     const nutricion={energiaKcal:"",energiaKj:"",grasas:"",saturadas:"",hidratos:"",azucares:"",proteinas:"",sal:"",fibra:""};
     const lineasNut=raw.split("\n").map(x=>x.trim()).filter(Boolean);
     const corregirNumeroNut=(valor,unidad)=>{
-      let v=String(valor||"").replace(",",".").replace(/\s+/g,"").trim();
+      let v=String(valor??"").replace(",",".").replace(/\s+/g,"").trim();
       if(!v) return "";
-      // "478", "328", "158" o "1.08": el 8 final suele ser una "g"
-      // pegada al número y la coma decimal se pierde en la impresión.
-      if(/^(\d)(\d)8\.?$/.test(v)){
-        const m=v.match(/^(\d)(\d)8\.?$/);v=m[1]+"."+m[2];
-      }else if(/^(\d)\.(\d)8$/.test(v)){
-        const m=v.match(/^(\d)\.(\d)8$/);v=m[1]+"."+m[2];
-      }
-      return v+(unidad?" "+unidad:"");
+      return v.replace(".",",")+(unidad?" "+unidad:"");
     };
     const buscarValorNut=(patron,unidad,tipo)=>{
       for(let i=0;i<lineasNut.length;i++){
-        if(!patron.test(lineasNut[i])) continue;
-        // La cifra suele aparecer en la misma línea o justo debajo del nombre
-        // del nutriente. No buscamos en varias filas: así evitamos asignar
-        // el valor de "azúcares" a "hidratos", o el de proteínas a grasas.
-        const candidatas=[lineasNut[i],lineasNut[i+1]||""];
-        for(const linea of candidatas){
-          const m=linea.match(/(?:^|[^\d])(\d{1,4}(?:[,.]\d{1,3})?)\s*(kcal|kj|g|mg)?\b/i);
-          if(!m) continue;
-          let v=String(m[1]).replace(",",".");
-          // En tablas impresas, la "g" pegada al número puede leerse como 8:
-          // 1,5 g -> 158; 1,0 g -> 108; 4,7 g -> 478; 3,2 g -> 328.
-          if(/^([0-9])([0-9])8\.?$/.test(v)){
-            const z=v.match(/^([0-9])([0-9])8\.?$/);v=z[1]+"."+z[2];
-          }else if(/^([0-9])\.([0-9])8$/.test(v)){
-            const z=v.match(/^([0-9])\.([0-9])8$/);v=z[1]+"."+z[2];
-          }
-          // La sal puede aparecer como "013" cuando la coma se pierde.
-          if(tipo==="sal" && /^(?:013|0\.13)$/.test(v)) v="0.13";
-          const numero=Number(v);
-          if(!Number.isFinite(numero)) continue;
-          // Descartamos números claramente ajenos a la fila nutricional.
-          const max=tipo==="energia"?1000:tipo==="sal"?20:100;
-          if(numero>max) continue;
-          return corregirNumeroNut(v,m[2]||unidad);
-        }
+        const linea=normL(lineasNut[i]);
+        if(tipo==="grasas"&&/saturad/.test(linea))continue;
+        const hit=patron.exec(linea);if(!hit)continue;
+        const resto=linea.slice(hit.index+hit[0].length).trim();
+        const valor=/^[:–-]?$/.test(resto)?lineasNut[i+1]||"":resto;
+        const m=valor.match(/^\s*[:–-]?\s*(\d{1,4}(?:[,.]\d{1,3})?)\s*(mg|g)?\b/i);
+        if(!m)continue;
+        const v=Number(m[1].replace(",","."));
+        if(!Number.isFinite(v)||v>(m[2]?.toLowerCase()==="mg"?100000:100))continue;
+        return corregirNumeroNut(m[1],m[2]||unidad);
       }
       return "";
     };
@@ -2461,8 +2426,8 @@ if(verIngredientesBtn){
     const kjOCR=raw.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*k[j1i]\b/i);
     nutricion.energiaKcal=kcalOCR?corregirNumeroNut(kcalOCR[1],"kcal"):"";
     nutricion.energiaKj=kjOCR?corregirNumeroNut(kjOCR[1],"kJ"):"";
-    nutricion.grasas=buscarValorNut(/grasas?(?:\s|:)/i,"g","grasas");
-    nutricion.saturadas=buscarValorNut(/saturad/i,"g","saturadas");
+    nutricion.grasas=buscarValorNut(/\bgrasas?\b/i,"g","grasas");
+    nutricion.saturadas=buscarValorNut(/\bsaturad[ao]s?\b/i,"g","saturadas");
     nutricion.hidratos=buscarValorNut(/hidratos? de carbono/i,"g","hidratos");
     nutricion.azucares=buscarValorNut(/azucares?/i,"g","azucares");
     nutricion.proteinas=buscarValorNut(/proteinas?/i,"g","proteinas");
@@ -2490,19 +2455,15 @@ if(verIngredientesBtn){
     add("Ciudad",r.ciudad,"🏙️");
     add("Provincia",r.provincia,"🗺️");
     add("País detectado",r.pais,"🌐");
-    if(r.ingredientes) filas.push("<div style='margin:10px 0;padding:10px;background:#fff7d6;border-radius:9px'>🧪 <b>Ingredientes:</b> "+escL(r.ingredientes)+(r.alergenos?"<br><br>⚠️ <b>Alérgenos:</b> "+escL(r.alergenos):"")+"</div>");
+    if(r.alergenos&&!r.ingredientes)add("Alérgenos",r.alergenos,"⚠️");
     if(r.nutricion){
       const nf=[];
       const na=(k,l)=>{if(r.nutricion[k])nf.push("<div style='margin:3px 0'><b>"+l+":</b> "+escL(r.nutricion[k])+"</div>");};
-      na("energiaKcal","Energía");na("grasas","Grasas");na("saturadas","de las cuales saturadas");na("hidratos","Hidratos de carbono");na("azucares","de los cuales azúcares");na("proteinas","Proteínas");na("sal","Sal");na("fibra","Fibra");
+      na("energiaKcal","Energía");na("energiaKj","Energía en kJ");na("grasas","Grasas");na("saturadas","de las cuales saturadas");na("hidratos","Hidratos de carbono");na("azucares","de los cuales azúcares");na("proteinas","Proteínas");na("sal","Sal");na("fibra","Fibra");
       if(nf.length) filas.push("<details style='margin:10px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:9px'><summary style='font-weight:800;cursor:pointer'>📊 Valores nutricionales detectados</summary>"+nf.join("")+"</details>");
     }
     if(r.mapaMundial) filas.push("<div style='margin:5px 0;font-size:.85rem;color:#5a4200'>🗺️ Según el mapa mundial (OpenStreetMap): "+escL(r.mapaMundial)+" <i>(pista, no una declaración de la etiqueta)</i></div>");
     E("lqddTextoEtiqueta").innerHTML=filas.length?filas.join(""):"<small>No he encontrado una declaración clara en la etiqueta. Puedes hacer otra foto más cercana y con buena luz.</small>";
-    if(r.textoReconocido){
-      E("lqddTextoEtiqueta").innerHTML+="<details style='margin:12px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px;text-align:left'><summary style='font-weight:800;cursor:pointer'>📝 Ver texto completo reconocido</summary><pre style='white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem;margin:10px 0 0'>"+escL(r.textoReconocido.slice(0,9000))+"</pre></details>";
-    }
-
     // Lectura completa de la etiqueta: todos los datos detectados, incluidos ingredientes y alérgenos.
     const vozEtiqueta=[];
     const vozAdd=(nombre,valor)=>{ if(valor) vozEtiqueta.push(nombre+": "+String(valor)); };
@@ -2523,7 +2484,7 @@ if(verIngredientesBtn){
     vozAdd("Según el mapa mundial",r.mapaMundial);
     vozAdd("Ingredientes",r.ingredientes);
     vozAdd("Alérgenos",r.alergenos);
-    vozAdd("Texto completo reconocido",r.textoReconocido);
+    if(!vozEtiqueta.length)vozAdd("Texto reconocido",r.textoReconocido);
 
     // Lectura manual directa: en Android/Chrome el toque del usuario desbloquea
     // speechSynthesis incluso cuando la lectura automática después del OCR está bloqueada.
@@ -2532,9 +2493,9 @@ if(verIngredientesBtn){
       const b=document.createElement("button");
       b.id="lqddLeerEtiquetaBtn";
       b.type="button";
-      b.textContent="🔊 LEER TODA LA ETIQUETA";
+      b.textContent="Escuchar etiqueta";
       b.style.cssText="display:block;width:100%;margin:14px 0 4px;padding:14px 10px;border:0;border-radius:12px;background:#b5121b;color:#ffd400;font-size:1rem;font-weight:900;cursor:pointer;";
-      const textoCompleto="Información de la etiqueta. "+vozEtiqueta.join(". ");
+      const textoCompleto=r.textoReconocido||vozEtiqueta.join(". ");
       b.onclick=()=>leerTextoDirectoLQDD(textoCompleto);
       cajaVoz.appendChild(b);
     }
@@ -2543,105 +2504,66 @@ if(verIngredientesBtn){
     // asíncrona, el botón anterior permite iniciar la lectura con un toque.
     if(vozEtiqueta.length && typeof hablar==="function") hablar("Información de la etiqueta. "+vozEtiqueta.join(". "));
 
-    if(window.renderDatosEtiquetaGuardados) window.renderDatosEtiquetaGuardados(r);
-    try{
-      const codigoActual = window.LQDD_getCodigoActual ? window.LQDD_getCodigoActual() : null;
-      const secuenciaEtiqueta=window.LQDD_getMostrarSeq ? window.LQDD_getMostrarSeq() : lqddMostrarSeq;
-      if(codigoActual){
-        // PRIMERO se guarda en Supabase. Solo después marcamos la etiqueta como
-        // guardada localmente. Así no damos por guardada una etiqueta que nunca
-        // llegó a la base central.
-        const aviso=E("datosEtiquetaGuardados");
-        if(aviso) aviso.innerHTML="<div style='padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:10px'><b>☁️ Guardando etiqueta en la base de datos LQDD…</b></div>";
+    const codigoActual=window.LQDD_getCodigoActual?.();
+    const secuenciaEtiqueta=lqddMostrarSeq;
+    const review=document.createElement("section");
+    review.className="review";
+    review.innerHTML='<p>Revisa el texto antes de guardarlo. Comprueba los alérgenos en el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
+    const input=review.querySelector("textarea"),aviso=review.querySelector('[role="status"]');
+    input.value=r.textoReconocido||"";
+    review.querySelector(".parse").onclick=()=>{
+      const texto=limpiarOCR(input.value);
+      if(!texto){aviso.textContent="Escribe el texto que aparece en el envase.";return}
+      renderEtiquetaL({...extraerEtiquetaL(texto),textoReconocido:texto});
+    };
+    if(codigoActual){
+      const guardarBtn=document.createElement("button");
+      guardarBtn.textContent="Guardar en LQDD · "+codigoActual;
+      guardarBtn.type="button";
+      review.appendChild(guardarBtn);
+      input.oninput=()=>{guardarBtn.disabled=true;aviso.textContent="Pulsa Actualizar lectura para aplicar tus cambios."};
+      guardarBtn.onclick=async()=>{
+        if(secuenciaEtiqueta!==lqddMostrarSeq||actual?.codigo!==codigoActual)return;
+        if(!hayDatoEtiquetaL(r)){aviso.textContent="Revisa el texto. No hay campos identificados para guardar.";return}
+        guardarBtn.disabled=true;input.disabled=true;review.querySelector(".parse").disabled=true;
+        aviso.textContent="Guardando etiqueta…";
         try{
-          r=limpiarEtiquetaAntesDeGuardarLQDD(r);
-          await guardarEtiquetaCentralLQDD(codigoActual,r);
-          if(secuenciaEtiqueta!==lqddMostrarSeq) return;
-
-          // La nueva lectura pasa a ser inmediatamente la ficha activa, la
-          // caché local y la única entrada de ese GTIN en el historial.
-          r=Object.assign({},r);
-          if(actual && normalizarCodigoProducto(actual.codigo)===normalizarCodigoProducto(codigoActual)){
-            actual.info=actual.info||{};
-            actual.info.etiquetaL=Object.assign({},r);
+          const etiqueta=limpiarEtiquetaAntesDeGuardarLQDD(r);
+          await guardarEtiquetaCentralLQDD(codigoActual,etiqueta);
+          guardarEtiquetaPorCodigo(codigoActual,etiqueta);
+          const h=cargarHist(),entry=h.find(x=>normalizarCodigoProducto(x.codigo)===codigoActual);
+          if(entry){
+            entry.etiqueta=etiqueta;
+            if(entry.snapshot?.info)entry.snapshot.info.etiquetaL=etiqueta;
+            try{localStorage.setItem("hist",JSON.stringify(h));pintarHist()}catch{}
           }
-          guardarEtiquetaPorCodigo(codigoActual,r);
-
-          const hNueva=cargarHist();
-          const codigoN=normalizarCodigoProducto(codigoActual);
-          let entrada=hNueva.find(x=>normalizarCodigoProducto(x.codigo)===codigoN);
-          if(!entrada){
-            entrada={codigo:codigoN,pais:actual&&actual.prefijo||"",fab:"prefijo GS1",fecha:new Date().toLocaleString("es-ES"),nombre:(actual&&actual.info&&actual.info.nombre)||"",frase:"",snapshot:null,etiqueta:null};
-            hNueva.unshift(entrada);
-          }
-          entrada.codigo=codigoN;
-          entrada.etiqueta=Object.assign({},r);
-          entrada.fecha=new Date().toLocaleString("es-ES");
-          if(actual){
-            entrada.snapshot={prefijo:actual.prefijo,info:JSON.parse(JSON.stringify(actual.info||{})),gs1Raw:actual.gs1Raw||""};
-            entrada.snapshot.info.etiquetaL=Object.assign({},r);
-            entrada.nombre=actual.info&&actual.info.nombre||entrada.nombre||"";
-          }
-          const unicos=[];
-          let visto=false;
-          for(const x of hNueva){
-            if(normalizarCodigoProducto(x.codigo)!==codigoN){
-              unicos.push(x);
-              continue;
-            }
-            if(!visto){
-              unicos.push(x);
-              visto=true;
-            }
-          }
-          localStorage.setItem("hist",JSON.stringify(unicos.slice(0,50)));
-          pintarHist();
-
-          // Mantener también la ficha central del producto sincronizada con la
-          // etiqueta recién sobrescrita.
-          if(actual){
-            try{ await guardarProductoCentralLQDD(codigoActual,actual.info); }
-            catch(e){ console.warn("LQDD: etiqueta guardada, pero no se pudo sincronizar la ficha de producto",e); }
-          }
-
-          if(aviso) aviso.innerHTML="<div style='padding:10px;background:#e8f5e9;border:1px solid #58a66b;border-radius:10px'><b>☁️✅ Etiqueta SOBRESCRITA en la base de datos LQDD</b><div style='margin-top:4px;font-size:.9rem'>Código: "+escL(codigoActual)+" · La nueva lectura sustituye a la anterior y queda disponible para otros teléfonos.</div></div>";
-        }catch(err){
-          console.error("LQDD: guardado central fallido",err);
-          if(aviso) aviso.innerHTML="<div style='padding:10px;background:#ffebee;border:1px solid #d32f2f;border-radius:10px'><b>⚠️ La etiqueta NO se ha guardado en la base de datos</b><div style='margin-top:4px;font-size:.9rem'>"+escL(err&&err.message||"Error de conexión o permisos en Supabase")+"</div></div>";
-          // No ocultamos el error: el usuario debe saber si la base central no aceptó el dato.
+          if(secuenciaEtiqueta!==lqddMostrarSeq||actual?.codigo!==codigoActual)return;
+          actual.info.etiquetaL=etiqueta;
+          if(etiqueta.ingredientes)actual.info.ingredients=etiqueta.ingredientes;
+          if(etiqueta.alergenos)actual.info.alergenos=etiqueta.alergenos;
+          if(etiqueta.fabricadoEn)actual.info.prod={pais:etiqueta.fabricadoEn,nivel:"confirmado",fuente:"Etiqueta revisada"};
+          pintar(true,true);
+          guardarProductoCentralLQDD(codigoActual,actual.info).catch(()=>{});
+          aviso.textContent="Etiqueta guardada para "+codigoActual;
+          guardarBtn.hidden=true;
+        }catch{
+          aviso.textContent="No se ha podido confirmar el guardado. Revisa la conexión y vuelve a intentarlo.";
+          guardarBtn.disabled=false;input.disabled=false;review.querySelector(".parse").disabled=false;
         }
-      }
-      // La etiqueta queda guardada incluso aunque el historial todavía no tenga
-      // una entrada para ese código. Si existe, además actualizamos el historial.
-
-      if(codigoActual){
-        const h=cargarHist();
-        const codigoN=normalizarCodigoProducto(codigoActual);
-        const i=h.findIndex(x=>normalizarCodigoProducto(x.codigo)===codigoN);
-        if(i>=0){
-          h[i].codigo=codigoN;
-          h[i].etiqueta=Object.assign({},r);
-          h[i].snapshot=h[i].snapshot||{};
-          h[i].snapshot.info=h[i].snapshot.info||{};
-          h[i].snapshot.info.etiquetaL=Object.assign({},r);
-          h[i].fecha=new Date().toLocaleString("es-ES");
-          localStorage.setItem("hist",JSON.stringify(h.slice(0,50)));
-          pintarHist();
-        }
-      }
-    }catch(e){ console.warn("No se pudo guardar la etiqueta en historial",e); }
-
+      };
+    }else aviso.textContent="Lectura sin vincular. Escanea primero el código para guardar la etiqueta con su producto.";
+    E("lqddTextoEtiqueta").appendChild(review);
     const ib=E("lqddIngredientesEtiqueta"), bx=E("lqddIngredientesBox");
     ib.style.display=r.ingredientes?"block":"none";
     bx.style.display="none"; bx.innerHTML="";
-    ib.textContent="🧪 ¿Quieres saber los ingredientes?";
+    ib.textContent="Ver ingredientes y alérgenos";
     ib.onclick=function(ev){
       if(ev){ev.preventDefault();ev.stopPropagation();}
       const scrollAntes=window.scrollY;
-      if(bx.style.display!=="none"){bx.style.display="none";ib.textContent="🧪 ¿Quieres saber los ingredientes?";return;}
+      if(bx.style.display!=="none"){bx.style.display="none";ib.textContent="Ver ingredientes y alérgenos";return;}
       let h="<b>🧪 Ingredientes:</b> "+resaltarAlergenosL(escL(r.ingredientes));
       if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
-      bx.innerHTML=h;bx.style.display="block";ib.textContent="🙈 Ocultar ingredientes";
+      bx.innerHTML=h;bx.style.display="block";ib.textContent="Ocultar ingredientes";
       requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
       if(typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""));
     };
@@ -2665,36 +2587,16 @@ if(verIngredientesBtn){
           const ctx=base.getContext("2d",{willReadFrequently:true});
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
           ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
-          const mejorada=document.createElement("canvas");mejorada.width=w;mejorada.height=h;
-          const x=mejorada.getContext("2d",{willReadFrequently:true});x.drawImage(base,0,0);
-          const im=x.getImageData(0,0,w,h),d=im.data;
-          for(let n=0;n<d.length;n+=4){
-            const g=.299*d[n]+.587*d[n+1]+.114*d[n+2];
-            const v=Math.max(0,Math.min(255,(g-128)*1.22+145));
-            d[n]=d[n+1]=d[n+2]=v;
-          }
-          x.putImageData(im,0,0);
           URL.revokeObjectURL(url);
-          resolve({completaCanvas:base,completaMejorada:mejorada});
+          resolve({completaCanvas:base});
         }catch(e){URL.revokeObjectURL(url);reject(e);}
       };
       img.src=url;
     });
   }
 
-  function calidadOCRL(ret,texto,datos){
-    const conf=Number(ret&&ret.data&&ret.data.confidence)||0;
-    let campos=0;
-    ["fabricadoEn","fabricante","envasadoEn","envasadoPor","importadoPor","procesado","distribuidoPor","etiquetadoPor","acondicionadoPor","origen","direccion","ciudad","provincia","pais","codigoPostal","ingredientes","alergenos"].forEach(k=>{if(datos&&String(datos[k]||"").trim()) campos++;});
-    const longitud=String(texto||"").replace(/\s/g,"").length;
-    // Preferimos texto legible + campos estructurados, no una pasada que sólo
-    // haya producido muchas letras basura.
-    return conf + campos*18 + Math.min(20,longitud/80);
-  }
-
-
   function hayDatoEtiquetaL(r){
-    return !!(r.fabricadoEn||r.fabricante||r.envasadoEn||r.envasadoPor||r.importadoPor||r.procesado||r.distribuidoPor||r.etiquetadoPor||r.acondicionadoPor||r.origen||r.direccion||r.ciudad||r.provincia||r.pais||r.ingredientes);
+    return !!(r.fabricadoEn||r.fabricante||r.envasadoEn||r.envasadoPor||r.importadoPor||r.procesado||r.distribuidoPor||r.etiquetadoPor||r.acondicionadoPor||r.origen||r.direccion||r.ciudad||r.provincia||r.pais||r.ingredientes||r.alergenos||Object.values(r.nutricion||{}).some(Boolean));
   }
 
   let tesseractPromiseL=null;
@@ -2709,7 +2611,7 @@ if(verIngredientesBtn){
       s.onerror=()=>reject(new Error("No se pudo cargar el OCR"));
       document.head.appendChild(s);
     });
-    return tesseractPromiseL;
+    return tesseractPromiseL.catch(e=>{tesseractPromiseL=null;throw e});
   }
 
   // Lector OCR principal: Tesseract en español, una sola pasada por fotografía.
@@ -2717,16 +2619,19 @@ if(verIngredientesBtn){
   let lecturaEtiquetaEnCurso=false;
   let tesseractWorkerL=null;
   let tesseractWorkerPromiseL=null;
+  let progresoOCR=null, generacionOCR=0,temporizadorEstado;
   async function obtenerWorkerTesseractL(onProgress){
+    if(onProgress)progresoOCR=onProgress;
+    const token=generacionOCR;
     if(tesseractWorkerL)return tesseractWorkerL;
     if(tesseractWorkerPromiseL)return tesseractWorkerPromiseL;
     tesseractWorkerPromiseL=(async()=>{
       await cargarTesseractL();
       if(!window.Tesseract)throw new Error("OCR no disponible");
       const worker=await Tesseract.createWorker("spa",1,{logger:m=>{
-        if(onProgress&&m&&typeof m.progress==="number"){
+        if(progresoOCR&&m&&typeof m.progress==="number"){
           const p=Math.max(8,Math.min(88,Math.round(8+m.progress*80)));
-          onProgress(p+"% · Reconociendo texto…");
+          progresoOCR(p+"% · Reconociendo texto…");
         }
       }});
       await worker.setParameters({
@@ -2735,15 +2640,20 @@ if(verIngredientesBtn){
         user_defined_dpi:"300",
         tessedit_do_invert:"0"
       });
+      if(token!==generacionOCR){await worker.terminate();throw Error("Lector reiniciado")}
       tesseractWorkerL=worker;
       return worker;
-    })().catch(e=>{tesseractWorkerPromiseL=null;throw e;});
+    })().catch(e=>{if(token===generacionOCR)tesseractWorkerPromiseL=null;throw e;});
     return tesseractWorkerPromiseL;
   }
 
   async function leerEtiquetaL(file){
     if(lecturaEtiquetaEnCurso||!file)return;
     lecturaEtiquetaEnCurso=true;
+    const seq=lqddMostrarSeq;
+    clearTimeout(temporizadorEstado);
+    E("lqddIngredientesEtiqueta").style.display="none";
+    E("lqddIngredientesBox").style.display="none";
     const estado=E("lqddEstadoEtiqueta"), barra=E("lqddBarraEtiqueta"), pct=E("lqddPorcentajeEtiqueta"), res=E("lqddResultadoEtiqueta");
     const boton=E("lqddBtnEtiqueta");
     estado.style.display="block";res.style.display="none";barra.style.width="3%";pct.textContent="Preparando fotografía…";
@@ -2751,14 +2661,19 @@ if(verIngredientesBtn){
     try{
       const variantes=await prepararVariantesEtiquetaL(file);
       barra.style.width="8%";pct.textContent="Preparando lector en español…";
-      const worker=await obtenerWorkerTesseractL(m=>{pct.textContent=m;barra.style.width=(parseInt(m,10)||8)+"%";});
+      let initTimer;
+      const worker=await Promise.race([
+        obtenerWorkerTesseractL(m=>{pct.textContent=m;barra.style.width=(parseInt(m,10)||8)+"%";}),
+        new Promise((_,fail)=>{initTimer=setTimeout(()=>fail(Error("Tiempo de inicio agotado")),22000)})
+      ]).finally(()=>clearTimeout(initTimer));
       barra.style.width="18%";pct.textContent="Leyendo la etiqueta…";
       let temporizador;
       const lectura=await Promise.race([
         worker.recognize(variantes.completaCanvas),
         new Promise((_,reject)=>{temporizador=setTimeout(()=>reject(new Error("La lectura ha superado el tiempo máximo")),25000);})
       ]).finally(()=>clearTimeout(temporizador));
-      const texto=String(lectura&&lectura.data&&lectura.data.text||"").trim();
+      if(seq!==lqddMostrarSeq)return;
+      const texto=limpiarOCR(lectura?.data?.text).split("\n").filter((line,i,lines)=>line.length<15||line!==lines[i-1]).join("\n");
       const confianza=Number(lectura&&lectura.data&&lectura.data.confidence)||0;
       barra.style.width="88%";pct.textContent="Organizando los datos…";
       if(!texto||texto.replace(/\s/g,"").length<12){
@@ -2769,14 +2684,7 @@ if(verIngredientesBtn){
         const datos=extraerEtiquetaL(texto);
         datos.textoReconocido=texto;
         datos.confianzaOCR=Math.round(confianza);
-        if(!hayDatoEtiquetaL(datos)){
-          const limpio=limpiarOCR(texto);
-          E("lqddTextoEtiqueta").innerHTML="<b>📝 Texto reconocido de la etiqueta:</b><div style='white-space:pre-wrap;margin-top:6px'>"+escL(limpio||texto).slice(0,5000)+"</div>";
-          E("lqddIngredientesEtiqueta").style.display="none";
-          E("lqddIngredientesBox").style.display="none";
-        }else{
-          renderEtiquetaL(datos);
-        }
+        await renderEtiquetaL(datos);
         if(confianza<45){
           const aviso=document.createElement("small");
           aviso.style.display="block";aviso.style.marginTop="8px";
@@ -2789,7 +2697,8 @@ if(verIngredientesBtn){
       console.error("LQDD OCR:",e);
       // Si el motor se atasca, se reinicia para que el siguiente intento no herede el bloqueo.
       if(tesseractWorkerL){try{await tesseractWorkerL.terminate();}catch(_e){}}
-      tesseractWorkerL=null;tesseractWorkerPromiseL=null;
+      generacionOCR++;tesseractPromiseL=null;tesseractWorkerL=null;tesseractWorkerPromiseL=null;
+      if(seq!==lqddMostrarSeq)return;
       pct.textContent="No se pudo completar";
       E("lqddTextoEtiqueta").innerHTML="<b>⚠️ No se pudo leer la etiqueta.</b><br><small>Vuelve a intentarlo con la etiqueta enfocada y sin reflejos.</small>";
       E("lqddIngredientesEtiqueta").style.display="none";
@@ -2798,7 +2707,7 @@ if(verIngredientesBtn){
     }finally{
       if(boton)boton.disabled=false;
       lecturaEtiquetaEnCurso=false;
-      setTimeout(()=>{estado.style.display="none";},700);
+      progresoOCR=null;temporizadorEstado=setTimeout(()=>{estado.style.display="none";},700);
     }
   }
 
@@ -2826,7 +2735,7 @@ if(verIngredientesBtn){
     const modal=document.createElement("div");
     modal.id="lqddRevisionFotoEtiqueta";
     modal.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
-    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.15rem;margin:8px'>📷 REVISA LA FOTOGRAFÍA</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><img id='lqddVistaFotoEtiqueta' alt='Vista previa de la etiqueta' style='max-width:100%;max-height:100%;object-fit:contain'></div><div style='color:white;text-align:center;padding:12px;font-size:.95rem'>¿Quieres probar esta foto para leer la etiqueta?</div><div style='display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px'><button id='lqddProbarFotoEtiqueta' type='button' style='width:100%;background:#aa151b;color:#ffd400;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:1.05rem'>🔎 Probar esta foto</button><button id='lqddOtraFotoEtiqueta' type='button' style='width:100%;background:#6b4e00;color:white;padding:14px;border:0;border-radius:12px;font-weight:bold'>📸 Hacer otra foto</button><button id='lqddNoProbarFotoEtiqueta' type='button' style='width:100%;background:#444;color:white;padding:12px;border:0;border-radius:12px;font-weight:bold'>✕ No probarla</button></div>";
+    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.15rem;margin:8px'>Revisa la fotografía</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><img id='lqddVistaFotoEtiqueta' alt='Vista previa de la etiqueta' style='max-width:100%;max-height:100%;object-fit:contain'></div><div style='color:white;text-align:center;padding:12px;font-size:.95rem'>¿Se lee bien el texto de la etiqueta?</div><div style='display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px'><button id='lqddProbarFotoEtiqueta' type='button' style='width:100%;background:#aa151b;color:#ffd400;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:1.05rem'>Leer esta foto</button><button id='lqddOtraFotoEtiqueta' type='button' style='width:100%;background:#6b4e00;color:white;padding:14px;border:0;border-radius:12px;font-weight:bold'>📸 Hacer otra foto</button><button id='lqddNoProbarFotoEtiqueta' type='button' style='width:100%;background:#444;color:white;padding:12px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button></div>";
     document.body.appendChild(modal);
     E("lqddVistaFotoEtiqueta").src=urlFotoEtiquetaPendiente;
     E("lqddProbarFotoEtiqueta").onclick=()=>{
@@ -2848,15 +2757,18 @@ if(verIngredientesBtn){
     const modal=document.createElement("div");
     modal.id="lqddCamEtiqueta";
     modal.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:14px;box-sizing:border-box";
-    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.1rem;margin:8px'>📷 FOTO DE ETIQUETA · ZOOM 2x</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><video id='lqddVideoEtiqueta' autoplay muted playsinline style='width:100%;height:100%;object-fit:contain'></video></div><div style='color:white;text-align:center;padding:10px;font-size:.9rem'>Centra los ingredientes y el texto dentro del recuadro.</div><div style='display:flex;gap:10px;width:100%;max-width:560px'><button id='lqddCancelarCamEtiqueta' type='button' style='flex:1;background:#555;color:white;padding:15px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button><button id='lqddFotoCamEtiqueta' type='button' style='flex:2;background:#aa151b;color:#ffd400;padding:15px;border:0;border-radius:12px;font-weight:900'>📸 Hacer foto</button></div>";
+    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.1rem;margin:8px'>Fotografiar etiqueta · 2×</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><video id='lqddVideoEtiqueta' autoplay muted playsinline style='width:100%;height:100%;object-fit:contain'></video></div><div style='color:white;text-align:center;padding:10px;font-size:.9rem'>Centra los ingredientes y el texto dentro del recuadro.</div><div style='display:flex;gap:10px;width:100%;max-width:560px'><button id='lqddCancelarCamEtiqueta' type='button' style='flex:1;background:#555;color:white;padding:15px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button><button id='lqddFotoCamEtiqueta' type='button' style='flex:2;background:#aa151b;color:#ffd400;padding:15px;border:0;border-radius:12px;font-weight:900'>📸 Hacer foto</button></div>";
     document.body.appendChild(modal);
     E("lqddCancelarCamEtiqueta").onclick=cerrarCamaraEtiqueta;
     try{
-      camEtiquetaStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+      if(!modal.isConnected){stream.getTracks().forEach(t=>t.stop());return}
+      camEtiquetaStream=stream;
       const video=E("lqddVideoEtiqueta");
       video.srcObject=camEtiquetaStream;
       await video.play();
-      const track=camEtiquetaStream.getVideoTracks()[0];
+      if(!modal.isConnected)return;
+      const track=stream.getVideoTracks()[0];
       let zoomNativo=false;
       try{
         const caps=track.getCapabilities?track.getCapabilities():{};
@@ -2867,6 +2779,7 @@ if(verIngredientesBtn){
       }catch(_e){}
       // Si el móvil no ofrece control de zoom al navegador, usamos recorte
       // digital 2x al tomar la foto, sin modificar el OCR.
+      if(!modal.isConnected)return;
       video.dataset.zoomDigital=zoomNativo?"0":"1";if(!zoomNativo){video.style.transform="scale(2)";video.style.transformOrigin="center center";}
       E("lqddFotoCamEtiqueta").onclick=async()=>{
         const w=video.videoWidth,h=video.videoHeight;
@@ -2881,19 +2794,25 @@ if(verIngredientesBtn){
           canvas.getContext("2d").drawImage(video,0,0,w,h);
         }
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.94));
+        if(!modal.isConnected)return;
         if(!blob){alert("No se pudo hacer la fotografía. Inténtalo de nuevo.");return;}
         const foto=new File([blob],"etiqueta-lqdd.jpg",{type:"image/jpeg",lastModified:Date.now()});
         cerrarCamaraEtiqueta();
         mostrarRevisionFotoEtiqueta(foto);
       };
     }catch(err){
+      if(!modal.isConnected)return;
       cerrarCamaraEtiqueta();
       const input=E("lqddFotoEtiqueta");
       if(input) input.click();
     }
   }
-  E("lqddBtnEtiqueta").onclick=(ev)=>{
+  window.addEventListener("pagehide",cerrarCamaraEtiqueta);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cerrarCamaraEtiqueta()});
+  E("lqddBtnEtiqueta").onclick=async ev=>{
     ev.preventDefault();
+    if(activo)await parar();
+    obtenerWorkerTesseractL().catch(()=>{});
     abrirCamaraEtiqueta();
   };
   E("lqddFotoEtiqueta").onchange=ev=>{
@@ -2926,6 +2845,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=20261214-12" defer></script>
+  <script src="nutrition.js?v=21" defer></script>
 </body>
 </html>

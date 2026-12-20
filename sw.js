@@ -1,16 +1,26 @@
-const C = "pais-v7";
-const ARCHIVOS = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png",
-  "https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(ARCHIVOS))); });
-self.addEventListener("activate", e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())
-));
-// Primero red (así siempre tienes la última versión); si no hay internet, caché
-self.addEventListener("fetch", e => {
-  const u = e.request.url;
-  if(u.includes("openfoodfacts") || u.includes("openbeautyfacts") || u.includes("openproductsfacts")) return;
-  e.respondWith(
-    fetch(e.request).then(r => { const copia = r.clone(); caches.open(C).then(c => c.put(e.request, copia)); return r; })
-      .catch(() => caches.match(e.request))
-  );
+const CACHE="lqdd-scanner-v21";
+const FILES=["./","./index.html","./manifest.json","./nutrition.js?v=21","./icon-192.png","./icon-512.png"];
+self.addEventListener("install",e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(FILES.map(url=>new Request(new URL(url,self.registration.scope),{cache:"reload"})));
+  await self.skipWaiting();
+})()));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key!==CACHE&&(key.startsWith("lqdd-scanner-")||key==="pais-v7"))await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch",e=>{
+  const req=e.request;
+  if(req.method!=="GET"||!req.url.startsWith(self.registration.scope))return;
+  const url=new URL(req.url);
+  const page=req.mode==="navigate"&&[self.registration.scope,new URL("index.html",self.registration.scope).href].includes(url.origin+url.pathname);
+  if(!page&&!FILES.some(f=>new URL(f,self.registration.scope).href===req.url))return;
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE),key=page?"./index.html":req;
+    try{
+      const response=await fetch(req,{cache:"no-cache"});
+      if(response.ok){await cache.put(key,response.clone()).catch(()=>{});return response}
+      return (await cache.match(key))||response;
+    }catch{ return (await cache.match(key))||Response.error() }
+  })());
 });
