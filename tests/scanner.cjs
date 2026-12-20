@@ -18,7 +18,7 @@ const document={getElementById:id=>nodes[id],head:new Elem(),body:new Elem(),cre
 const context={console,setTimeout,clearTimeout,performance,AbortController,document,navigator:{},innerHeight:740,MutationObserver:class{observe(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},addEventListener(k,f){(listeners[k]??=[]).push(f)},dispatchEvent(e){for(let f of listeners[e.type]||[])f(e)}};
 context.window=context;vm.createContext(context);
 const run=x=>vm.runInContext(x,context);
-for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
+for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
 run(js);
 const {gtinValido,codigoLeido,extraerGS1,extract}=context;
 for(const c of ['8429359272005','4006381333931','036000291452','96385074','08429359272005'])assert(gtinValido(c),c);
@@ -52,6 +52,47 @@ let resolve,stopped=false;context.BarcodeDetector=class{static async getSupporte
 context.navigator.mediaDevices={getUserMedia:()=>new Promise(r=>resolve=r)};
 let open=context.iniciar();await new Promise(r=>setTimeout(r,5));await context.parar();resolve({getTracks:()=>[{stop(){stopped=true}}]});await open;
 assert(stopped);assert.equal(run('activo'),false);console.log('PASS camera cancel');
+const {controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta}=context.testCam;
+const settings={zoom:1,torch:false};
+const track={
+ getCapabilities:()=>({zoom:{min:1,max:4},focusMode:['continuous'],torch:true}),
+ applyConstraints:async c=>Object.assign(settings,...c.advanced),
+ getSettings:()=>settings,
+ stop(){this.closed=true}
+};
+const controls=controlesEtiqueta(track);
+assert(controls.luz);
+assert.equal((await controls.cambiar(1,false)).zoom,1);
+assert.equal(settings.focusMode,'continuous');
+assert.equal((await controls.cambiar(2,true)).digital,1);
+assert.equal(settings.zoom,2);assert(settings.torch);
+assert((await controls.cambiar(1,true)).torch);
+assert.equal(settings.zoom,1);assert(!(await controls.cambiar(1,false)).torch);
+const basic=controlesEtiqueta({});
+assert(!basic.luz);
+assert.equal((await basic.cambiar(2,false)).digital,2);
+assert.deepEqual({...marcoEtiqueta(1080,1920,1)},{x:0,y:0,width:1080,height:1920});
+assert.deepEqual({...marcoEtiqueta(1920,1080,2)},{x:480,y:270,width:960,height:540});
+const limited=controlesEtiqueta({...track,applyConstraints:async()=>{throw Error('unsupported')}});
+const fallback=await limited.cambiar(2,true);
+assert(fallback.errorLuz);assert.equal(fallback.digital,2);
+console.log('PASS 1x, 2x, torch, continuous focus, digital crop and unsupported settings');
+const append=document.body.appendChild;
+document.body.appendChild=function(el){
+ append.call(this,el);
+ el.isConnected=true;el.remove=()=>{el.isConnected=false;delete nodes[el.id]};
+ nodes[el.id]=el;
+ for(const [,id] of el.innerHTML.matchAll(/id="([^"]+)"/g))nodes[id]=new Elem();
+ nodes.lqddCancelarCamEtiqueta.focus=()=>{};
+ Object.assign(nodes.lqddVideoEtiqueta,{videoWidth:1080,videoHeight:1920});
+};
+context.navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[track],getVideoTracks:()=>[track]});
+await abrirCamaraEtiqueta();
+assert.equal(nodes.etUno['aria-pressed'],'true');
+await nodes.etLuz.onclick();await nodes.etDos.onclick();assert(settings.torch&&settings.zoom===2);
+cerrarCamaraEtiqueta();assert(track.closed);assert(!nodes.lqddCamEtiqueta);
+document.body.appendChild=append;
+console.log('PASS label camera controls and release');
 let now=0,tick,accepted=[];
 context.performance={now:()=>now};
 context.setTimeout=fn=>{tick=fn;return 1};context.clearTimeout=()=>{};
