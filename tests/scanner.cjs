@@ -18,7 +18,7 @@ const document={getElementById:id=>nodes[id],head:new Elem(),body:new Elem(),cre
 const context={console,setTimeout,clearTimeout,performance,AbortController,document,navigator:{},innerHeight:740,MutationObserver:class{observe(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},addEventListener(k,f){(listeners[k]??=[]).push(f)},dispatchEvent(e){for(let f of listeners[e.type]||[])f(e)}};
 context.window=context;vm.createContext(context);
 const run=x=>vm.runInContext(x,context);
-for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial,zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
+for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={dimensionesCaptura,fotoDesdeCanvasL,conLimiteCamara,dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial,zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
 run(js);
 const {gtinValido,codigoLeido,extraerGS1,extract}=context;
 for(const c of ['8429359272005','4006381333931','036000291452','96385074','08429359272005'])assert(gtinValido(c),c);
@@ -116,7 +116,22 @@ pedirNuevaFoto("Foto oscura");
 assert.equal(nodes.lqddTextoEtiqueta.children[1].textContent,"Repetir foto");
 assert.equal(nodes.lqddTextoEtiqueta.children[2].textContent,"Usar cámara del teléfono");
 console.log("PASS OCR rejects noise, retries once, accepts clear text and respects frame bounds");
-const {controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta}=context.testCam;
+const {controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta,dimensionesCaptura,fotoDesdeCanvasL,conLimiteCamara}=context.testCam;
+context.Blob=Blob;context.atob=atob;
+const nativeJPEG=new Blob([Uint8Array.of(255,216,255,217)],{type:"image/jpeg"});
+const encodedJPEG="data:image/jpeg;base64,/9j/2Q==";
+assert.deepEqual({...dimensionesCaptura(1080,1920)},{w:1080,h:1920});
+const capped=dimensionesCaptura(3840,2160);
+assert(capped.w<=2560&&capped.w*capped.h<=3601000);
+assert.equal(await fotoDesdeCanvasL({toBlob:cb=>cb(nativeJPEG)}),nativeJPEG);
+let fallbackUsed=0;
+const fallbackCanvas={toBlob:()=>{},toDataURL:()=>{fallbackUsed++;return encodedJPEG}};
+assert.equal((await fotoDesdeCanvasL(fallbackCanvas,5)).size,4);
+assert.equal(fallbackUsed,1);
+assert.equal((await fotoDesdeCanvasL({toBlob:cb=>cb(null),toDataURL:()=>encodedJPEG},5)).type,"image/jpeg");
+await assert.rejects(fotoDesdeCanvasL({toBlob:()=>{},toDataURL:()=>"data:,"},5),/codificar/);
+await assert.rejects(conLimiteCamara(new Promise(()=>{}),5),/agotado/);
+console.log("PASS camera capture caps resolution, recovers a timeout or null blob, errors without hanging");
 const settings={zoom:1,torch:false};
 const track={
  getCapabilities:()=>({zoom:{min:1,max:4},focusMode:['continuous'],torch:true}),
@@ -146,16 +161,32 @@ document.body.appendChild=function(el){
  append.call(this,el);
  el.isConnected=true;el.remove=()=>{el.isConnected=false;delete nodes[el.id]};
  nodes[el.id]=el;
- for(const [,id] of el.innerHTML.matchAll(/id="([^"]+)"/g))nodes[id]=new Elem();
- nodes.lqddCancelarCamEtiqueta.focus=()=>{};
- Object.assign(nodes.lqddVideoEtiqueta,{videoWidth:1080,videoHeight:1920});
+ for(const [,id] of el.innerHTML.matchAll(/id=["']([^"']+)["']/g))nodes[id]=new Elem();
+ if(el.id==="lqddCamEtiqueta"){
+  nodes.lqddCancelarCamEtiqueta.focus=()=>{};
+  Object.assign(nodes.lqddVideoEtiqueta,{videoWidth:1080,videoHeight:1920,readyState:2});
+ }
 };
 context.navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[track],getVideoTracks:()=>[track]});
 await abrirCamaraEtiqueta();
 assert.equal(nodes.etUno['aria-pressed'],'true');
 await nodes.etLuz.onclick();await nodes.etDos.onclick();assert(settings.torch&&settings.zoom===2);
-cerrarCamaraEtiqueta();assert(track.closed);assert(!nodes.lqddCamEtiqueta);
-document.body.appendChild=append;
+// Actual shutter: the screenshot must move from the live camera to the review.
+const createElement=document.createElement;
+context.URL={createObjectURL:()=> "blob:local-test",revokeObjectURL(){}};
+let capture;
+document.createElement=tag=>tag==="canvas"?(capture={
+ getContext:()=>({drawImage(...args){capture.args=args}}),
+ toBlob(cb,format,q){assert.equal(format,"image/jpeg");assert.equal(q,.98);cb(nativeJPEG)}
+}):createElement(tag);
+await nodes.lqddFotoCamEtiqueta.onclick();
+assert(track.closed);assert(!nodes.lqddCamEtiqueta);
+assert(nodes.lqddRevisionFotoEtiqueta);
+assert.equal(nodes.lqddVistaFotoEtiqueta.src,"blob:local-test");
+assert(capture.args[3]>0&&capture.args[4]>0);
+await nodes.lqddNoProbarFotoEtiqueta.onclick();
+assert(!nodes.lqddRevisionFotoEtiqueta);
+document.createElement=createElement;document.body.appendChild=append;
 console.log('PASS label camera controls and release');
 let now=0,tick,accepted=[];
 context.performance={now:()=>now};

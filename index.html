@@ -2934,6 +2934,35 @@ if(verIngredientesBtn){
     const offset=Math.max(0,Math.min(area.height-height,Math.round(centro*area.height-height/2)));
     return {...area,y:area.y+offset,height};
   }
+  // Límite de captura: evita imágenes 4K que agotan recursos en algunos móviles.
+  function dimensionesCaptura(width,height){
+    const scale=Math.min(1,2560/Math.max(width,height),Math.sqrt(3600000/(width*height)));
+    return {w:Math.max(1,Math.round(width*scale)),h:Math.max(1,Math.round(height*scale))};
+  }
+  async function conLimiteCamara(promise,ms){
+    let timer;
+    try{return await Promise.race([promise,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error("Tiempo de cámara agotado")),ms);
+    })])}finally{clearTimeout(timer)}
+  }
+  async function fotoDesdeCanvasL(canvas,limite=1800){
+    // JPEG de alta calidad evita el coste de codificar PNG en el visor Android.
+    // Algunos WebView no devuelven el callback de toBlob: no esperamos para siempre.
+    try{
+      const blob=await conLimiteCamara(new Promise((resolve,reject)=>{
+        canvas.toBlob(b=>b&&b.size?resolve(b):reject(Error("Foto vacía")),"image/jpeg",.98);
+      }),limite);
+      return blob;
+    }catch{
+      const data=canvas.toDataURL("image/jpeg",.98);
+      const m=/^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(data);
+      if(!m)throw Error("No se pudo codificar la foto");
+      const bytes=atob(m[2]),buffer=new Uint8Array(bytes.length);
+      for(let i=0;i<bytes.length;i++)buffer[i]=bytes.charCodeAt(i);
+      if(!buffer.length)throw Error("Foto vacía");
+      return new Blob([buffer],{type:m[1]});
+    }
+  }
   function controlesEtiqueta(track){
     let caps={};
     try{caps=track.getCapabilities?.()||{}}catch{}
@@ -2951,13 +2980,13 @@ if(verIngredientesBtn){
       if(luz)params.push({torch:encender});
       let fallo=false;
       if(params.length){
-        try{await track.applyConstraints({advanced:params})}
+        try{await conLimiteCamara(track.applyConstraints({advanced:params}),1800)}
         catch{
           fallo=true;
           // Algunos dispositivos rechazan el enfoque si se combina con la luz.
           const simples=params.filter(p=>!("focusMode" in p));
           if(simples.length&&enfoque){
-            try{await track.applyConstraints({advanced:simples});fallo=false}catch{}
+            try{await conLimiteCamara(track.applyConstraints({advanced:simples}),1500);fallo=false}catch{}
           }
         }
       }
@@ -3016,11 +3045,11 @@ if(verIngredientesBtn){
     }
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
-        facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160},resizeMode:{ideal:"none"}
+        facingMode:{ideal:"environment"},width:{ideal:2560},height:{ideal:1440}
       }});
       if(!modal.isConnected){stream.getTracks().forEach(t=>t.stop());return}
       camEtiquetaStream=stream;video.srcObject=stream;
-      await video.play();
+      await conLimiteCamara(video.play(),8000);
       if(!modal.isConnected)return;
       const track=stream.getVideoTracks()[0], controles=controlesEtiqueta(track);
       track.onended=errorCamara;
@@ -3106,20 +3135,33 @@ if(verIngredientesBtn){
       dos.onclick=()=>cambiar(2,estado.torch);
       luz.onclick=()=>cambiar(estado.zoom,!estado.torch);
       foto.onclick=async()=>{
-        if(ocupada||!video.videoWidth||!video.videoHeight)return;
-        bloquear(true);
+        if(ocupada)return;
+        if(!video.videoWidth||!video.videoHeight||video.readyState<2){
+          ayuda.textContent="Espera a que se vea la etiqueta en la cámara y pulsa Hacer foto.";return;
+        }
+        bloquear(true);foto.textContent="Capturando…";ayuda.textContent="Preparando la fotografía…";
+        let canvas=null;
         try{
-          const {x,y,width,height}=area();
-          const canvas=document.createElement("canvas");
-          canvas.width=width;canvas.height=height;
-          canvas.getContext("2d").drawImage(video,x,y,width,height,0,0,width,height);
-          const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+          const {x,y,width,height}=area(),{w,h}=dimensionesCaptura(width,height);
+          canvas=document.createElement("canvas");
+          canvas.width=w;canvas.height=h;
+          const ctx=canvas.getContext("2d");
+          if(!ctx)throw Error("Lienzo no disponible");
+          ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+          ctx.drawImage(video,x,y,width,height,0,0,w,h);
+          const blob=await fotoDesdeCanvasL(canvas);
           if(!modal.isConnected)return;
-          if(!blob)throw Error("foto");
-          const archivo=new File([blob],"etiqueta-lqdd.png",{type:blob.type||"image/png"});
+          mostrarRevisionFotoEtiqueta(blob);
           cerrarCamaraEtiqueta();
-          mostrarRevisionFotoEtiqueta(archivo);
-        }catch{ayuda.textContent="No se pudo hacer la foto. Vuelve a intentarlo.";bloquear(false)}
+        }catch{
+          if(modal.isConnected){
+            anuncio="No se pudo capturar. Reintenta o usa la cámara del teléfono.";
+            ayuda.textContent=anuncio;
+          }
+        }finally{
+          if(canvas){canvas.width=1;canvas.height=1}
+          if(modal.isConnected){foto.textContent="Hacer foto";bloquear(false)}
+        }
       };
       await cambiar(1,false);
       if(!modal.isConnected)return;
@@ -3136,7 +3178,6 @@ if(verIngredientesBtn){
   E("lqddBtnEtiqueta").onclick=async ev=>{
     ev.preventDefault();
     if(activo)await parar();
-    obtenerWorkerTesseractL().catch(()=>{});
     abrirCamaraEtiqueta();
   };
   E("lqddFotoEtiqueta").onchange=ev=>{
