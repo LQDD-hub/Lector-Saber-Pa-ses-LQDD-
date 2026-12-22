@@ -189,6 +189,11 @@ h2{font-size:19px;color:var(--ink);margin:0;letter-spacing:-.03em}
  #lqddCamEtiqueta button{padding:6px 8px}
 }
 </style>
+<style>
+body.etiqueta-activa{overflow-anchor:none}
+#lqddEtiqueta{scroll-margin-top:12px}
+#lqddFotoLeida[hidden]{display:none!important}
+</style>
 </head>
 <body>
 <header class="cab">
@@ -212,6 +217,10 @@ h2{font-size:19px;color:var(--ink);margin:0;letter-spacing:-.03em}
 <section id="lqddEtiqueta" style="margin-top:14px;background:#fff;border-radius:12px;padding:12px;border:2px solid #AA151B">
 
   <input id="lqddFotoEtiqueta" type="file" accept="image/*" capture="environment" style="display:none">
+  <details id="lqddFotoLeida" hidden style="margin-top:14px;background:white;border:1px solid #d5dbe2;border-radius:12px;padding:10px">
+    <summary style="cursor:pointer;font-weight:700">Ver fotografía de la etiqueta</summary>
+    <img id="lqddFotoLeidaImg" alt="Fotografía de la etiqueta analizada" style="display:block;width:100%;max-height:65vh;object-fit:contain;margin-top:8px;border-radius:8px">
+  </details>
   <div id="lqddEstadoEtiqueta" style="display:none;margin-top:10px">
     <div style="font-weight:bold;margin-bottom:5px">🔎 Leyendo etiqueta...</div>
     <div style="height:12px;background:#ddd;border-radius:20px;overflow:hidden">
@@ -402,85 +411,76 @@ function paisDe(codigo){
   return f ? f[2] : "Desconocido / código especial";
 }
 
-let vozActiva=true,turnoVoz=0;
+let vozActiva=true,turnoVoz=0,vozEtiquetaEnCurso=false;
+function marcarVozEtiquetaLQDD(activa){
+  vozEtiquetaEnCurso=activa;
+  const b=document.getElementById("lqddLeerEtiquetaBtn");
+  if(b){
+    b.textContent=activa?"Detener lectura":"Escuchar etiqueta";
+    b.setAttribute("aria-pressed",String(activa));
+  }
+}
+function detenerVozLQDD(){
+  ++turnoVoz;
+  marcarVozEtiquetaLQDD(false);
+  try{window.speechSynthesis?.cancel()}catch{}
+}
 try{vozActiva=localStorage.getItem("vozActiva")!=="0"}catch{}
 function actualizarBotonVoz(){
   const b=document.getElementById("vozBtn");
   b.setAttribute("aria-pressed",String(vozActiva));
   b.title=vozActiva?"Silenciar voz":"Activar voz";
 }
-function hablar(texto){
-  const turno=++turnoVoz;
-  if(!vozActiva || !texto || !('speechSynthesis' in window)) return false;
+function hablar(texto,{etiqueta=false,directa=false}={}){
+  detenerVozLQDD();
+  const turno=turnoVoz;
+  if((!vozActiva&&!directa)||!texto||!("speechSynthesis" in window))return false;
+  const vigente=()=>turno===turnoVoz&&(vozActiva||directa);
+  const terminar=()=>{if(turno===turnoVoz)marcarVozEtiquetaLQDD(false)};
   try{
-    const limpio=String(texto)
-      .replace(/<[^>]*>/g," ")
+    const limpio=String(texto).replace(/<[^>]*>/g," ")
       .replace(/[🟢🟡⚪📦🏷️📄⚖️🗂️🌍🏭📌⚠️📍🔎🏢🧪]/g," ")
       .replace(/\s+/g," ").trim();
-    if(!limpio) return false;
-
-    // Chrome Android puede quedarse en pausa si se intenta hablar justo después
-    // de una operación asíncrona (cámara/OCR/consulta de datos). Forzamos la cola
-    // de voz a reanudarse y usamos una voz española disponible cuando exista.
-    speechSynthesis.cancel();
-    try{ speechSynthesis.resume(); }catch(e){}
-
+    if(!limpio)return false;
     const trozos=[];
     let pendiente=limpio;
     while(pendiente.length>180){
-      let corte=pendiente.lastIndexOf('. ',180);
-      if(corte<70) corte=pendiente.lastIndexOf(' ',180);
-      if(corte<1) corte=180;
+      let corte=pendiente.lastIndexOf(". ",180);
+      if(corte<70)corte=pendiente.lastIndexOf(" ",180);
+      if(corte<1)corte=180;
       trozos.push(pendiente.slice(0,corte+1).trim());
       pendiente=pendiente.slice(corte+1).trim();
     }
-    if(pendiente) trozos.push(pendiente);
-
-    const voces=speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-    const vozES=voces.find(v=>/^es(-|_)/i.test(v.lang)) || voces.find(v=>/español|spanish/i.test(v.name||''));
+    if(pendiente)trozos.push(pendiente);
+    const voces=speechSynthesis.getVoices?speechSynthesis.getVoices():[];
+    const vozES=voces.find(v=>/^es(-|_)/i.test(v.lang))||voces.find(v=>/español|spanish/i.test(v.name||""));
     let i=0;
     const siguiente=()=>{
-      if(turno!==turnoVoz || !vozActiva || i>=trozos.length) return;
+      if(!vigente())return;
+      if(i>=trozos.length){terminar();return}
       const u=new SpeechSynthesisUtterance(trozos[i++]);
-      u.lang=vozES ? vozES.lang : "es-ES";
-      if(vozES) u.voice=vozES;
-      u.rate=0.92;
-      u.pitch=1;
-      u.volume=1;
-      u.onend=()=>setTimeout(siguiente,80);
-      u.onerror=()=>setTimeout(siguiente,120);
-      try{ speechSynthesis.speak(u); }catch(e){}
+      u.lang=vozES?vozES.lang:"es-ES";
+      if(vozES)u.voice=vozES;
+      u.rate=directa ? .9 : .92;u.pitch=1;u.volume=1;
+      u.onend=()=>{if(vigente())setTimeout(siguiente,80)};
+      u.onerror=terminar;
+      try{speechSynthesis.speak(u)}catch(e){terminar()}
     };
-    setTimeout(()=>{
-      try{ speechSynthesis.resume(); }catch(e){}
+    const iniciar=()=>{
+      if(!vigente())return;
+      try{speechSynthesis.resume()}catch{}
       siguiente();
-      // Algunos Android necesitan un segundo resume después de encolar.
-      setTimeout(()=>{try{speechSynthesis.resume();}catch(e){}},120);
-    },250);
+      setTimeout(()=>{if(vigente()){try{speechSynthesis.resume()}catch{}}},120);
+    };
+    if(etiqueta)marcarVozEtiquetaLQDD(true);
+    // El primer fragmento manual se encola dentro del gesto; los siguientes
+    // se cancelan también al detener la lectura, incluso entre fragmentos.
+    if(directa)iniciar();else setTimeout(iniciar,250);
     return true;
-  }catch(e){ console.warn("LQDD voz:",e); return false; }
+  }catch(e){terminar();console.warn("LQDD voz:",e);return false}
 }
-
-// Lectura directa iniciada por un toque del usuario. En Android/Chrome esta es
-// la ruta más fiable porque conserva la activación del gesto del usuario.
 function leerTextoDirectoLQDD(texto){
-  ++turnoVoz;
-  if(!texto || !("speechSynthesis" in window)) return false;
-  try{
-    const limpio=String(texto).replace(/<[^>]*>/g," ").replace(/[🟢🟡⚪📦🏷️📄⚖️🗂️🌍🏭📌⚠️📍🔎🏢🧪]/g," ").replace(/\s+/g," ").trim();
-    if(!limpio) return false;
-    speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(limpio);
-    u.lang="es-ES";
-    u.rate=0.9;
-    u.pitch=1;
-    u.volume=1;
-    const voces=speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-    const v=voces.find(x=>/^es(-|_)/i.test(x.lang)) || voces.find(x=>/español|spanish/i.test(x.name||""));
-    if(v) u.voice=v;
-    speechSynthesis.speak(u);
-    return true;
-  }catch(e){ console.warn("LQDD lectura directa:",e); return false; }
+  return hablar(texto,{etiqueta:true,directa:true});
 }
 
 function probarVozLQDD(){
@@ -488,7 +488,7 @@ function probarVozLQDD(){
   try{
     vozActiva=true;
     localStorage.setItem("vozActiva","1");
-    speechSynthesis.cancel();
+    detenerVozLQDD();
     speechSynthesis.resume();
     const u=new SpeechSynthesisUtterance("Voz de LQDD activada.");
     u.lang="es-ES";
@@ -1310,7 +1310,8 @@ async function mostrar(codigo){
   const gs1=extraerGS1(gs1Raw);
   const codigoProducto=normalizarCodigoProducto(gs1.gtin || codigo);
   window.scannerNutri?.reset();
-  ++turnoVoz;window.speechSynthesis?.cancel();
+  detenerVozLQDD();
+  window.LQDD_resetEtiqueta?.();
   for(const id of ["lqddResultadoEtiqueta","ingredientesBox","verIngredientes"])$(id).style.display="none";
   const prefijo = paisDe(codigoProducto);
   const cuadro = $("resultado"); cuadro.style.display="block"; cuadro.className=""; actual=null;
@@ -1690,7 +1691,7 @@ const vozBtn = document.getElementById("vozBtn");
 if(vozBtn){
   actualizarBotonVoz();
   vozBtn.onclick = () => {
-    ++turnoVoz;vozActiva = !vozActiva;
+    detenerVozLQDD();vozActiva = !vozActiva;
     try{localStorage.setItem("vozActiva", vozActiva ? "1" : "0")}catch{}
     if(!vozActiva){
       try{ speechSynthesis.cancel(); }catch(e){}
@@ -2466,6 +2467,7 @@ if(verIngredientesBtn){
   }
 
   async function renderEtiquetaL(r){
+    detenerVozLQDD();
     const filas=[];
     const add=(label,val,icon)=>{if(val)filas.push("<div style='margin:5px 0'>"+icon+" <b>"+label+":</b> "+escL(val)+"</div>");};
     add("Fabricado en",r.fabricadoEn,"🏭");
@@ -2523,13 +2525,17 @@ if(verIngredientesBtn){
       b.textContent="Escuchar etiqueta";
       b.style.cssText="display:block;width:100%;margin:14px 0 4px;padding:14px 10px;border:0;border-radius:12px;background:#b5121b;color:#ffd400;font-size:1rem;font-weight:900;cursor:pointer;";
       const textoCompleto=r.textoReconocido||vozEtiqueta.join(". ");
-      b.onclick=()=>leerTextoDirectoLQDD(textoCompleto);
+      b.setAttribute("aria-pressed","false");
+      b.onclick=()=>{
+        if(vozEtiquetaEnCurso){detenerVozLQDD();return}
+        leerTextoDirectoLQDD(textoCompleto);
+      };
       cajaVoz.appendChild(b);
     }
 
     // Intento automático. Si el navegador lo bloquea por venir de una operación
     // asíncrona, el botón anterior permite iniciar la lectura con un toque.
-    if(hayDatoEtiquetaL(r)&&vozEtiqueta.length && typeof hablar==="function") hablar("Información de la etiqueta. "+vozEtiqueta.join(". "));
+    if(hayDatoEtiquetaL(r)&&vozEtiqueta.length && typeof hablar==="function") hablar("Información de la etiqueta. "+vozEtiqueta.join(". "),{etiqueta:true});
 
     const codigoActual=window.LQDD_getCodigoActual?.();
     const secuenciaEtiqueta=lqddMostrarSeq;
@@ -2592,7 +2598,7 @@ if(verIngredientesBtn){
       if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
       bx.innerHTML=h;bx.style.display="block";ib.textContent="Ocultar ingredientes";
       requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
-      if(typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""));
+      if(typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""),{etiqueta:true});
     };
   }
 
@@ -2846,9 +2852,32 @@ if(verIngredientesBtn){
     generacionOCR++;tesseractPromiseL=null;tesseractWorkerL=null;tesseractWorkerPromiseL=null;
     if(worker){try{Promise.resolve(worker.terminate()).catch(()=>{})}catch{}}
   }
+  let urlFotoLeida=null;
+  function quitarFotoLeida(){
+    E("lqddFotoLeida").hidden=true;E("lqddFotoLeida").open=false;
+    E("lqddFotoLeidaImg").removeAttribute("src");
+    if(urlFotoLeida){URL.revokeObjectURL(urlFotoLeida);urlFotoLeida=null}
+  }
+  function mostrarFotoLeida(file){
+    quitarFotoLeida();
+    urlFotoLeida=URL.createObjectURL(file);
+    E("lqddFotoLeidaImg").src=urlFotoLeida;
+    E("lqddFotoLeida").hidden=false;
+    document.body.classList.add("etiqueta-activa");
+  }
+  function situarEtiqueta(){
+    E("lqddEtiqueta").scrollIntoView({block:"start",behavior:"instant"});
+  }
+  window.LQDD_resetEtiqueta=()=>{
+    quitarFotoLeida();
+    E("lqddEstadoEtiqueta").style.display="none";
+    document.body.classList.remove("etiqueta-activa");
+  };
   async function leerEtiquetaL(file){
     if(lecturaEtiquetaEnCurso||!file)return;
     lecturaEtiquetaEnCurso=true;
+    detenerVozLQDD();
+    mostrarFotoLeida(file);
     const seq=lqddMostrarSeq;
     clearTimeout(temporizadorEstado);
     E("lqddIngredientesEtiqueta").style.display="none";
@@ -2857,6 +2886,7 @@ if(verIngredientesBtn){
     const boton=E("lqddBtnEtiqueta");
     estado.style.display="block";res.style.display="none";barra.style.width="3%";pct.textContent="Preparando fotografía…";
     if(boton)boton.disabled=true;
+    situarEtiqueta();
     try{
       const variantes=await prepararVariantesEtiquetaL(file);
       barra.style.width="8%";pct.textContent="Preparando lector en español…";
@@ -2904,7 +2934,11 @@ if(verIngredientesBtn){
     }finally{
       if(boton)boton.disabled=false;
       lecturaEtiquetaEnCurso=false;
-      progresoOCR=null;temporizadorEstado=setTimeout(()=>{estado.style.display="none";},700);
+      progresoOCR=null;
+      if(seq===lqddMostrarSeq){
+        estado.style.display="none";
+        situarEtiqueta();
+      }
     }
   }
 
@@ -3025,6 +3059,7 @@ if(verIngredientesBtn){
     return {luz,cambiar};
   }
   async function abrirCamaraEtiqueta(){
+    detenerVozLQDD();
     const externa=()=>E("lqddFotoEtiqueta").click();
     if(!navigator.mediaDevices?.getUserMedia){externa();return}
     cerrarCamaraEtiqueta();
@@ -3054,7 +3089,7 @@ if(verIngredientesBtn){
     const video=E("lqddVideoEtiqueta"),frame=modal.querySelector(".label-frame"),preview=modal.querySelector(".label-preview");
     const salir=E("lqddCancelarCamEtiqueta");
     salir.onclick=cerrarCamaraEtiqueta;
-    salir.focus();
+    salir.focus({preventScroll:true});
     modal.onkeydown=e=>{if(e.key==="Escape")cerrarCamaraEtiqueta()};
     E("etExterna").onclick=()=>{cerrarCamaraEtiqueta();externa()};
     function detener(){
@@ -3225,6 +3260,8 @@ if(verIngredientesBtn){
   }catch(e){}
 
   E("lqddCerrarEtiqueta").onclick=()=>{
+    detenerVozLQDD();
+    window.LQDD_resetEtiqueta();
     E("lqddResultadoEtiqueta").style.display="none";
     E("lqddEstadoEtiqueta").style.display="none";
     E("lqddTextoEtiqueta").innerHTML="";
