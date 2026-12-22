@@ -180,7 +180,8 @@ h2{font-size:19px;color:var(--ink);margin:0;letter-spacing:-.03em}
 #lqddCamEtiqueta button[aria-pressed=true]{color:#102036;background:#ffcf53;border-color:#ffcf53}
 #lqddCamEtiqueta #etLuz{display:flex;align-items:center;justify-content:center;gap:5px}
 #etAyuda{margin:9px auto;text-align:center;line-height:1.3;font-size:14px;min-height:2.6em;color:#d9e3ed}
-#lqddCamEtiqueta #lqddFotoCamEtiqueta,#lqddCamEtiqueta #etExterna{background:#b91f35;border:0;min-height:50px}
+#lqddCamEtiqueta #lqddFotoCamEtiqueta{background:#b91f35;border:0;min-height:50px}
+#lqddCamEtiqueta #etExterna{margin-top:7px;min-height:40px;font-size:14px}
 @media(orientation:landscape) and (max-height:520px){
  #lqddCamEtiqueta{display:grid;grid-template-columns:1fr minmax(230px,36%);grid-template-rows:auto minmax(0,1fr)}
  #lqddCamEtiqueta .label-preview{grid-area:1/1/3/2;height:100%;justify-self:center}
@@ -2595,10 +2596,12 @@ if(verIngredientesBtn){
     };
   }
 
-  // Preprocesado OCR LQDD: genera imágenes optimizadas para texto pequeño de etiquetas.
-  // No sustituye la foto original; crea copias ligeras para Tesseract.
-  // Preprocesado ligero: una imagen principal y una alternativa con contraste.
-  // Evita generar recortes que no se utilizan y reduce consumo de memoria en móviles.
+  // Mantiene el detalle de letra pequeña, sin desbordar la memoria del móvil.
+  function dimensionesOCR(sw,sh){
+    const lado=Math.max(sw,sh);
+    const scale=Math.min(2.5,Math.max(1,2100/lado),3200/lado,Math.sqrt(6000000/(sw*sh)));
+    return {w:Math.max(1,Math.round(sw*scale)),h:Math.max(1,Math.round(sh*scale))};
+  }
   function prepararVariantesEtiquetaL(file){
     return new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(file);
@@ -2607,8 +2610,7 @@ if(verIngredientesBtn){
       img.onload=()=>{
         try{
           const sw=img.naturalWidth||img.width, sh=img.naturalHeight||img.height;
-          const scale=Math.min(2,Math.max(1,1450/Math.max(sw,sh)),2200/Math.max(sw,sh));
-          const w=Math.max(1,Math.round(sw*scale)), h=Math.max(1,Math.round(sh*scale));
+          const {w,h}=dimensionesOCR(sw,sh);
           const base=document.createElement("canvas");base.width=w;base.height=h;
           const ctx=base.getContext("2d",{willReadFrequently:true});
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
@@ -2640,7 +2642,7 @@ if(verIngredientesBtn){
     return tesseractPromiseL.catch(e=>{tesseractPromiseL=null;throw e});
   }
 
-  // Lector OCR principal: Tesseract en español, una sola pasada por fotografía.
+  // Lector OCR local en español, con alternativas según la calidad de la lectura.
   // El worker se conserva entre lecturas para no descargar/inicializar el modelo cada vez.
   let lecturaEtiquetaEnCurso=false;
   let tesseractWorkerL=null;
@@ -2655,7 +2657,7 @@ if(verIngredientesBtn){
       await cargarTesseractL();
       if(!window.Tesseract)throw new Error("OCR no disponible");
       const worker=await Tesseract.createWorker("spa",1,{logger:m=>{
-        if(progresoOCR&&m&&typeof m.progress==="number"){
+        if(token===generacionOCR&&progresoOCR&&m&&typeof m.progress==="number"){
           const p=Math.max(8,Math.min(88,Math.round(8+m.progress*80)));
           progresoOCR(p+"% · Reconociendo texto…");
         }
@@ -2664,7 +2666,7 @@ if(verIngredientesBtn){
         tessedit_pageseg_mode:"6",
         preserve_interword_spaces:"1",
         user_defined_dpi:"300",
-        tessedit_do_invert:"0"
+        tessedit_do_invert:"1"
       });
       if(token!==generacionOCR){await worker.terminate();throw Error("Lector reiniciado")}
       tesseractWorkerL=worker;
@@ -2702,14 +2704,27 @@ if(verIngredientesBtn){
         data[i]=g;row+=g;integral[j]=integral[j-stride]+row;
       }
     }
-    const r=Math.max(9,Math.round(w/72));
+    const r=Math.max(12,Math.round(Math.min(w,h)/42),Math.round(w/100));
+    // Estima la polaridad por el contraste local, no por el brillo global:
+    // así compensa tanto sombras como letras blancas sobre fondo oscuro.
+    function diferencia(x,y){
+      const top=Math.max(0,y-r),bottom=Math.min(h,y+r+1),left=Math.max(0,x-r),right=Math.min(w,x+r+1);
+      const sum=integral[bottom*stride+right]-integral[top*stride+right]-integral[bottom*stride+left]+integral[top*stride+left];
+      return data[(y*w+x)*4]-sum/((right-left)*(bottom-top));
+    }
+    let positivo=0,negativo=0;
+    for(let y=1;y<h;y+=3){
+      for(let x=1;x<w;x+=3){
+        const d=diferencia(x,y);
+        if(d>15)positivo+=d*d;
+        else if(d< -15)negativo+=d*d;
+      }
+    }
+    const signo=positivo>negativo*1.1?-1:1;
     for(let y=0;y<h;y++){
-      const top=Math.max(0,y-r),bottom=Math.min(h,y+r+1);
       for(let x=0;x<w;x++){
-        const left=Math.max(0,x-r),right=Math.min(w,x+r+1),i=(y*w+x)*4;
-        const sum=integral[bottom*stride+right]-integral[top*stride+right]-integral[bottom*stride+left]+integral[top*stride+left];
-        const diff=data[i]-sum/((right-left)*(bottom-top));
-        data[i]=data[i+1]=data[i+2]=Math.min(255,Math.max(0,227+diff*5));
+        const i=(y*w+x)*4,diff=diferencia(x,y);
+        data[i]=data[i+1]=data[i+2]=Math.min(255,Math.max(0,245+signo*diff*5));
       }
     }
   }
@@ -2719,13 +2734,47 @@ if(verIngredientesBtn){
     const palabras=texto.match(/\p{L}+/gu)||[];
     const largas=palabras.filter(s=>s.length>=4&&/[aeiouáéíóúü]/i.test(s));
     const cortas=palabras.filter(s=>s.length<=2).length;
-    const clave=/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|energ[ií]a|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional|contiene|leche|conservaci[oó]n)\b/i.test(texto);
-    const valor=/\d\s*(?:kcal|kj|g|mg|ml|kg)\b/i.test(texto);
+    const claves=texto.match(/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|energ[ií]a|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional|contiene|leche|conservaci[oó]n|sal|fibra|kcal|ingredients|nutrition|protein|sugar|fat|made in|zutaten|nährwerte|ingrédients)\b/gi)||[];
+    const valores=texto.match(/\d(?:[.,]\d+)?\s*(?:kcal|kj|g|mg|ml|kg)\b/gi)||[];
+    const ruido=cortas/Math.max(1,palabras.length);
     const fiable=confianza>=45&&texto.trim().length>=10&&(
-      (clave&&(largas.length>=2||valor)&&cortas<=palabras.length*.65)||
-      (confianza>=65&&largas.length>=3&&cortas<=palabras.length*.55)
+      (claves.length>0&&(largas.length>=2||valores.length>0)&&ruido<=.65)||
+      (confianza>=65&&largas.length>=3&&ruido<=.55)
     );
-    return {texto,confianza,fiable};
+    // Una lectura dudosa no se convierte en datos del producto: solo se ofrece
+    // el texto editable, para que el usuario decida si puede corregirlo.
+    const parcial=!fiable&&texto.trim().length>=8&&confianza>=25&&ruido<=.7&&(
+      (claves.length>0&&(largas.length>=2||valores.length>0))||
+      (confianza>=52&&largas.length>=2)
+    );
+    const puntuacion=confianza+Math.min(27,largas.length*2)+Math.min(20,claves.length*5)+Math.min(12,valores.length*3)-ruido*22;
+    // Evita detenerse si solo reconoció un par de palabras de una etiqueta amplia.
+    const suficiente=fiable&&confianza>=78&&(largas.length>=3||
+      (claves.length===1&&valores.length===1&&texto.length<=45)||
+      /\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]) en [\p{L} ]{3,}/iu.test(texto));
+    return {texto,confianza,fiable,parcial,suficiente,puntuacion};
+  }
+  function mejorLectura(a,b){
+    if(!a)return b;if(!b)return a;
+    const nivel=x=>x.fiable?2:x.parcial?1:0;
+    return nivel(a)!==nivel(b)?(nivel(b)>nivel(a)?b:a):(b.puntuacion>a.puntuacion?b:a);
+  }
+  function revisarLecturaParcial(lectura){
+    pedirNuevaFoto("Lectura incompleta. Revisa lo que se ha podido distinguir o vuelve a fotografiar la etiqueta. No se ha guardado ningún dato.");
+    const box=E("lqddTextoEtiqueta");
+    const review=document.createElement("section");review.className="review";
+    const texto=document.createElement("textarea");texto.setAttribute("aria-label","Texto reconocido parcialmente");texto.rows=6;texto.value=lectura.texto;
+    const ayuda=document.createElement("p");ayuda.textContent="Corrige el texto con el envase delante antes de utilizarlo.";
+    const actualizar=document.createElement("button");actualizar.type="button";actualizar.textContent="Confirmar texto revisado";
+    const secuencia=lqddMostrarSeq;
+    actualizar.onclick=()=>{
+      if(secuencia!==lqddMostrarSeq)return;
+      const confirmado=limpiarOCR(texto.value);
+      if(!confirmado){ayuda.textContent="Escribe el texto que aparece en el envase.";return}
+      renderEtiquetaL({...extraerEtiquetaL(confirmado),textoReconocido:confirmado});
+    };
+    review.appendChild(ayuda);review.appendChild(texto);review.appendChild(actualizar);
+    box.replaceChildren(box.children[0],review,box.children[1],box.children[2]);
   }
   function pedirNuevaFoto(mensaje){
     const box=E("lqddTextoEtiqueta");
@@ -2738,16 +2787,38 @@ if(verIngredientesBtn){
     externa.onclick=async()=>{if(activo)await parar();E("lqddFotoEtiqueta").click()};
     box.replaceChildren(texto,repetir,externa);
   }
-  async function reconocerZona(worker,canvas,pct){
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  async function reconocerZona(worker,canvas,pct,onCandidate=()=>{}){
+    const inicio=Date.now(),ctx=canvas.getContext("2d",{willReadFrequently:true});
     const {width:w,height:h}=canvas;
-    const primera=evaluarLectura(await worker.recognize(canvas));
-    if(primera.fiable)return primera;
-    pct.textContent="Mejorando el contraste y comprobando el texto…";
+    let mejor=null;
+    async function pasada(modo){
+      await worker.setParameters({tessedit_pageseg_mode:String(modo),tessedit_do_invert:"1"});
+      const lectura=evaluarLectura(await worker.recognize(canvas));
+      mejor=mejorLectura(mejor,lectura);onCandidate(mejor);
+      return lectura;
+    }
+    // El primer intento conserva todo el detalle y el color original.
+    const primera=await pasada(6);
+    if(primera.suficiente)return primera;
+    pct.textContent="Mejorando el contraste de la letra pequeña…";
     const pixels=ctx.getImageData(0,0,w,h);
     contrasteLocal(pixels.data,w,h);
     ctx.putImageData(pixels,0,0);
-    return evaluarLectura(await worker.recognize(canvas));
+    // Modo de texto disperso: tolera columnas, saltos y letras aisladas del envase.
+    await pasada(11);
+    if(mejor.suficiente)return mejor;
+    // Un último intento solo si los anteriores fueron rápidos. PSM 4 permite
+    // reconocer columnas y líneas con distinta altura (tablas nutricionales).
+    if(Date.now()-inicio<14000){
+      pct.textContent="Comprobando líneas y columnas de texto…";
+      await pasada(4);
+    }
+    return mejor;
+  }
+  function reiniciarOCR(){
+    const worker=tesseractWorkerL;
+    generacionOCR++;tesseractPromiseL=null;tesseractWorkerL=null;tesseractWorkerPromiseL=null;
+    if(worker){try{Promise.resolve(worker.terminate()).catch(()=>{})}catch{}}
   }
   async function leerEtiquetaL(file){
     if(lecturaEtiquetaEnCurso||!file)return;
@@ -2769,27 +2840,35 @@ if(verIngredientesBtn){
         new Promise((_,fail)=>{initTimer=setTimeout(()=>fail(Error("Tiempo de inicio agotado")),22000)})
       ]).finally(()=>clearTimeout(initTimer));
       barra.style.width="18%";pct.textContent="Leyendo la etiqueta…";
-      let temporizador;
-      const lectura=await Promise.race([
-        reconocerZona(worker,variantes.completaCanvas,pct),
-        new Promise((_,reject)=>{temporizador=setTimeout(()=>reject(new Error("La lectura ha superado el tiempo máximo")),25000);})
-      ]).finally(()=>clearTimeout(temporizador));
+      let temporizador, candidata=null;
+      let lectura;
+      try{
+        lectura=await Promise.race([
+          reconocerZona(worker,variantes.completaCanvas,pct,c=>{candidata=c}),
+          new Promise((_,reject)=>{temporizador=setTimeout(()=>reject(new Error("La lectura ha superado el tiempo máximo")),35000);})
+        ]);
+      }catch(error){
+        // No pierde una lectura útil si un reintento posterior se atasca.
+        if(!candidata?.fiable&&!candidata?.parcial)throw error;
+        reiniciarOCR();lectura=candidata;
+      }finally{clearTimeout(temporizador)}
       if(seq!==lqddMostrarSeq)return;
-      const {texto,confianza,fiable}=lectura;
-      if(!fiable){
-        pedirNuevaFoto("No se distingue el texto. Encuadra solo unas líneas de la etiqueta, sin el código de barras. Si hay sombras, prueba con luz lateral.");
-      }else{
+      const {texto,confianza,fiable,parcial}=lectura;
+      if(fiable){
         const datos=extraerEtiquetaL(texto);
         datos.textoReconocido=texto;
         datos.confianzaOCR=Math.round(confianza);
         await renderEtiquetaL(datos);
+      }else if(parcial){
+        revisarLecturaParcial(lectura);
+      }else{
+        pedirNuevaFoto("No se distingue el texto tras los reintentos. Prueba la cámara del teléfono para obtener una foto con mayor resolución, o fotografía menos líneas de cerca, sin reflejos.");
       }
-      barra.style.width="100%";pct.textContent=fiable?"Lectura terminada":"Repite la foto";res.style.display="block";
+      barra.style.width="100%";pct.textContent=fiable?"Lectura terminada":parcial?"Revisa el texto":"Repite la foto";res.style.display="block";
     }catch(e){
       console.error("LQDD OCR:",e);
       // Si el motor se atasca, se reinicia para que el siguiente intento no herede el bloqueo.
-      if(tesseractWorkerL){try{await tesseractWorkerL.terminate();}catch(_e){}}
-      generacionOCR++;tesseractPromiseL=null;tesseractWorkerL=null;tesseractWorkerPromiseL=null;
+      reiniciarOCR();
       if(seq!==lqddMostrarSeq)return;
       pct.textContent="No se pudo completar";
       pedirNuevaFoto("El lector no ha podido terminar. Comprueba la conexión y vuelve a intentarlo.");
@@ -2913,7 +2992,7 @@ if(verIngredientesBtn){
         </div>
         <p role="status" id="etAyuda">Abriendo la cámara…</p>
         <button type="button" id="lqddFotoCamEtiqueta" disabled>Hacer foto</button>
-        <button type="button" id="etExterna" hidden>Usar cámara del teléfono</button>
+        <button type="button" id="etExterna">Usar cámara del teléfono</button>
       </div>`;
     document.body.appendChild(modal);
     const uno=E("etUno"),dos=E("etDos"),luz=E("etLuz"),foto=E("lqddFotoCamEtiqueta"),ayuda=E("etAyuda");
@@ -2937,7 +3016,7 @@ if(verIngredientesBtn){
     }
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
-        facingMode:{ideal:"environment"},width:{ideal:2560},height:{ideal:1440}
+        facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160},resizeMode:{ideal:"none"}
       }});
       if(!modal.isConnected){stream.getTracks().forEach(t=>t.stop());return}
       camEtiquetaStream=stream;video.srcObject=stream;
@@ -3034,10 +3113,10 @@ if(verIngredientesBtn){
           const canvas=document.createElement("canvas");
           canvas.width=width;canvas.height=height;
           canvas.getContext("2d").drawImage(video,x,y,width,height,0,0,width,height);
-          const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.96));
+          const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
           if(!modal.isConnected)return;
           if(!blob)throw Error("foto");
-          const archivo=new File([blob],"etiqueta-lqdd.jpg",{type:"image/jpeg"});
+          const archivo=new File([blob],"etiqueta-lqdd.png",{type:blob.type||"image/png"});
           cerrarCamaraEtiqueta();
           mostrarRevisionFotoEtiqueta(archivo);
         }catch{ayuda.textContent="No se pudo hacer la foto. Vuelve a intentarlo.";bloquear(false)}

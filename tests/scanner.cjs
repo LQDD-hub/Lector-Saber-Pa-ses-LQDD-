@@ -18,7 +18,7 @@ const document={getElementById:id=>nodes[id],head:new Elem(),body:new Elem(),cre
 const context={console,setTimeout,clearTimeout,performance,AbortController,document,navigator:{},innerHeight:740,MutationObserver:class{observe(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},addEventListener(k,f){(listeners[k]??=[]).push(f)},dispatchEvent(e){for(let f of listeners[e.type]||[])f(e)}};
 context.window=context;vm.createContext(context);
 const run=x=>vm.runInContext(x,context);
-for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
+for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial,zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
 run(js);
 const {gtinValido,codigoLeido,extraerGS1,extract}=context;
 for(const c of ['8429359272005','4006381333931','036000291452','96385074','08429359272005'])assert(gtinValido(c),c);
@@ -75,9 +75,43 @@ for(const [w,h] of [[1080,1920],[1920,1080]]){
 }
 let reads=0;
 const canvas={width:10,height:10,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(400).fill(120)}),putImageData(){}})};
-const worker={recognize:async()=>++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)};
+const modes=[];const worker={setParameters:async p=>{modes.push(p.tessedit_pageseg_mode);assert.equal(p.tessedit_do_invert,"1")},recognize:async()=>++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)};
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,2);
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,3);
+assert.deepEqual(modes,["6","11","6"]); // do not retry an already good read
+const {dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial}=context.testCam;
+assert.deepEqual({...dimensionesOCR(2560,1440)},{w:2560,h:1440});
+assert.deepEqual({...dimensionesOCR(1200,600)},{w:2100,h:1050});
+const big=dimensionesOCR(6000,4000);assert(big.w<=3200&&big.w*big.h<=6001000);
+const partial=evaluarLectura(ocr("Ingredientes: azúcar, leche y cacao",34));
+assert(partial.parcial&&!partial.fiable);
+assert(!evaluarLectura(ocr("E me E Pa E Y E FE e Pe Ue o FL E TN Rea ua",88)).parcial);
+assert.equal(mejorLectura(partial,evaluarLectura(ocr("E k t E",90))).texto,partial.texto);
+const sequence=[ocr("Ingredientes: azúcar, leche y cacao",34),ocr("l o k E N",16),ocr("Proteínas 3,2 g",84)],attempts=[];
+const third={setParameters:async p=>attempts.push(p.tessedit_pageseg_mode),recognize:async()=>sequence.shift()};
+assert((await reconocerZona(third,canvas,{})).fiable);assert.deepEqual(attempts,["6","11","4"]);
+const incomplete=[ocr("Nutrition Azúcares 4,8 g Sal 0,13 g",86),ocr(text,91)];
+const better=await reconocerZona({setParameters:async()=>{},recognize:async()=>incomplete.shift()},canvas,{});
+assert(better.texto.includes("Valor energético 2000 kJ / 478 kcal"));assert.equal(incomplete.length,0);
+const weak=[ocr("Ingredientes: azúcar, leche y cacao",34),ocr("E A T",12),ocr("x x x",10)];
+assert((await reconocerZona({setParameters:async()=>{},recognize:async()=>weak.shift()},canvas,{})).parcial);
+const sample=(background,ink)=>{
+ const w=60,h=40,arr=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,v=x>=28&&x<=31&&y>5&&y<35?ink:background;
+  arr[i]=arr[i+1]=arr[i+2]=v;arr[i+3]=255;
+ }
+ contrasteLocal(arr,w,h);return [arr[(20*w+29)*4],arr[(20*w+5)*4]];
+};
+let ink=sample(230,40);assert(ink[0]<ink[1]-80);
+ink=sample(35,230);assert(ink[0]<ink[1]-80);
+const before=store.size;
+revisarLecturaParcial(partial);
+const review=nodes.lqddTextoEtiqueta.children[1];
+assert.equal(review.children[1].value,partial.texto);
+assert.equal(review.children[2].textContent,"Confirmar texto revisado");
+assert.equal(store.size,before);
+console.log("PASS OCR full resolution, inverted text, alternate segmentation and partial review");
 pedirNuevaFoto("Foto oscura");
 assert.equal(nodes.lqddTextoEtiqueta.children[1].textContent,"Repetir foto");
 assert.equal(nodes.lqddTextoEtiqueta.children[2].textContent,"Usar cámara del teléfono");
