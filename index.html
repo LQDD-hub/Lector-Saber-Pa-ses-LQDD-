@@ -1180,7 +1180,7 @@ async function buscarProducto(codigo){
 
   // Primero consultamos LQDD + OpenFoodFacts. Las otras bases sólo se usan si
   // realmente faltan datos, evitando esperar tres servidores en cada escaneo.
-  const campos="code,nutriments,serving_size,food_groups,food_groups_tags,product_name_es,product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,categories_tags,manufacturing_places,manufacturing_places_tags,cities_tags,origins,origins_tags,origin,labels,labels_tags,emb_codes,emb_codes_tags,emb_codes_orig,packaging_text,customer_service,producer,stores,link,knowledge_panels,ingredients_text,ingredients_text_es,allergens,allergens_tags";
+  const campos="code,nutriments,serving_size,food_groups,food_groups_tags,product_name_es,product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,categories_tags,manufacturing_places,manufacturing_places_tags,cities_tags,origins,origins_tags,origin,labels,labels_tags,emb_codes,emb_codes_tags,emb_codes_orig,packaging_text,customer_service,producer,stores,link,knowledge_panels,ingredients_text,ingredients_text_es,allergens,allergens_tags,nutriscore_grade,nutriscore_version,nova_group,additives_tags,additives_n";
   const globalPromise=consultarLQDDGlobal(codigo).catch(()=>null);
   const offPromise=(async()=>{
     const ac=new AbortController(), t=setTimeout(()=>ac.abort(),5000);
@@ -1193,7 +1193,7 @@ async function buscarProducto(codigo){
     }catch(e){return null;} finally{clearTimeout(t);}
   })();
   const [globalLQDD,off]=await Promise.all([globalPromise,offPromise]);
-  if(off)window.scannerNutri?.remember(codigo,off);
+  if(off)window.scannerNutri?.remember(codigo,off,true);
   let ps=off?[off]:[];
   const has=v=>v&&((Array.isArray(v)&&v.length)||(!Array.isArray(v)&&String(v).trim()));
 
@@ -3273,6 +3273,6 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=21" defer></script>
+  <script src="nutrition.js?v=22" defer></script>
 </body>
 </html>
