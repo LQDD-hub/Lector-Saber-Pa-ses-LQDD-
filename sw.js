@@ -1,4 +1,4 @@
-const CACHE="lqdd-scanner-v25";
+const CACHE="lqdd-scanner-v26";
 const FILES=["./","./index.html","./manifest.json","./nutrition.js?v=21","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE);

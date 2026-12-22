@@ -61,6 +61,15 @@ assert(evaluarLectura(ocr("Fabricado en España",82)).fiable);
 assert(evaluarLectura(ocr("Proteínas 3,2 g",84)).fiable);
 assert(evaluarLectura(ocr("Azúcares 4,8 g",84)).fiable);
 assert(evaluarLectura(ocr("Valor energético 478 kcal",84)).fiable);
+// Regression from a phone: the confidence alone must not validate random lines.
+for(const bad of ["£\nvv\nEo","£\nvv\nEo\nProteínas 3,2 g","£ vv Eo Proteínas 3,2 g","£\nvv\nEo\n478 kcal"]){
+ assert(!evaluarLectura(ocr(bad,96)).fiable,bad);
+}
+assert(evaluarLectura(ocr("Grasas\n1,08 g\nProteínas\n3,2 g",84)).fiable);
+assert.equal(extract("Grasas 18\nProteínas 8\nEo 250 k1").nutricion.grasas,"");
+assert.equal(extract("Eo 250 k1").nutricion.energiaKj,"");
+assert(!evaluarLectura(ocr("£\nvv\nEo",99)).parcial);
+console.log("PASS noise on the user screenshot cannot activate nutritional values");
 const dark=calidadZona(new Uint8ClampedArray(400).fill(63),10,10);
 assert(dark.oscura&&dark.borrosa);assert(consejoZona(dark,true,false).includes("Luz"));
 for(const [w,h] of [[1080,1920],[1920,1080]]){
@@ -75,10 +84,10 @@ for(const [w,h] of [[1080,1920],[1920,1080]]){
 }
 let reads=0;
 const canvas={width:10,height:10,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(400).fill(120)}),putImageData(){}})};
-const modes=[];const worker={setParameters:async p=>{modes.push(p.tessedit_pageseg_mode);assert.equal(p.tessedit_do_invert,"1")},recognize:async()=>++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)};
+const modes=[],rotations=[];const worker={setParameters:async p=>{modes.push(p.tessedit_pageseg_mode);assert.equal(p.tessedit_do_invert,"1")},recognize:async(_canvas,opts)=>{rotations.push(!!opts.rotateAuto);return ++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)}};
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,2);
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,3);
-assert.deepEqual(modes,["6","11","6"]); // do not retry an already good read
+assert.deepEqual(rotations,[false,true,false]);assert.deepEqual(modes,["6","11","6"]); // do not retry an already good read
 const {dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial}=context.testCam;
 assert.deepEqual({...dimensionesOCR(2560,1440)},{w:2560,h:1440});
 assert.deepEqual({...dimensionesOCR(1200,600)},{w:2100,h:1050});
@@ -111,6 +120,8 @@ const review=nodes.lqddTextoEtiqueta.children[1];
 assert.equal(review.children[1].value,partial.texto);
 assert.equal(review.children[2].textContent,"Confirmar texto revisado");
 assert.equal(store.size,before);
+review.children[1].value="£\nvv\nEo";
+review.children[2].onclick();assert(review.children[0].textContent.includes("ilegibles"));
 console.log("PASS OCR full resolution, inverted text, alternate segmentation and partial review");
 pedirNuevaFoto("Foto oscura");
 assert.equal(nodes.lqddTextoEtiqueta.children[1].textContent,"Repetir foto");
@@ -169,7 +180,7 @@ document.body.appendChild=function(el){
 };
 context.navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[track],getVideoTracks:()=>[track]});
 await abrirCamaraEtiqueta();
-assert.equal(nodes.etUno['aria-pressed'],'true');
+assert.equal(nodes.etUno['aria-pressed'],'true');assert.equal(nodes.etZona['aria-pressed'],'false');
 await nodes.etLuz.onclick();await nodes.etDos.onclick();assert(settings.torch&&settings.zoom===2);
 // Actual shutter: the screenshot must move from the live camera to the review.
 const createElement=document.createElement;
@@ -183,7 +194,7 @@ await nodes.lqddFotoCamEtiqueta.onclick();
 assert(track.closed);assert(!nodes.lqddCamEtiqueta);
 assert(nodes.lqddRevisionFotoEtiqueta);
 assert.equal(nodes.lqddVistaFotoEtiqueta.src,"blob:local-test");
-assert(capture.args[3]>0&&capture.args[4]>0);
+assert.equal(capture.args[3],1080);assert.equal(capture.args[4],1920);
 await nodes.lqddNoProbarFotoEtiqueta.onclick();
 assert(!nodes.lqddRevisionFotoEtiqueta);
 document.createElement=createElement;document.body.appendChild=append;

@@ -2441,7 +2441,7 @@ if(verIngredientesBtn){
         const hit=patron.exec(linea);if(!hit)continue;
         const resto=linea.slice(hit.index+hit[0].length).trim();
         const valor=/^[:–-]?$/.test(resto)?lineasNut[i+1]||"":resto;
-        const m=valor.match(/^\s*[:–-]?\s*(\d{1,4}(?:[,.]\d{1,3})?)\s*(mg|g)?\b/i);
+        const m=valor.match(/^\s*[:–-]?\s*(\d{1,4}(?:[,.]\d{1,3})?)\s*(mg|g)\b/i);
         if(!m)continue;
         const v=Number(m[1].replace(",","."));
         if(!Number.isFinite(v)||v>(m[2]?.toLowerCase()==="mg"?100000:100))continue;
@@ -2450,7 +2450,7 @@ if(verIngredientesBtn){
       return "";
     };
     const kcalOCR=raw.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*kcal\b/i);
-    const kjOCR=raw.match(/(\d{1,4}(?:[,.]\d{1,3})?)\s*k[j1i]\b/i);
+    const kjOCR=raw.match(/\b(\d{1,4}(?:[,.]\d{1,3})?)\s*kj\b/i);
     nutricion.energiaKcal=kcalOCR?corregirNumeroNut(kcalOCR[1],"kcal"):"";
     nutricion.energiaKj=kjOCR?corregirNumeroNut(kjOCR[1],"kJ"):"";
     nutricion.grasas=buscarValorNut(/\bgrasas?\b/i,"g","grasas");
@@ -2540,7 +2540,7 @@ if(verIngredientesBtn){
     input.value=r.textoReconocido||"";
     review.querySelector(".parse").onclick=()=>{
       const texto=limpiarOCR(input.value);
-      if(!texto){aviso.textContent="Escribe el texto que aparece en el envase.";return}
+      if(!texto||!evaluarLectura({data:{text:texto,confidence:100}}).fiable){aviso.textContent="Corrige las líneas ilegibles antes de actualizar la lectura.";return}
       renderEtiquetaL({...extraerEtiquetaL(texto),textoReconocido:texto});
     };
     if(codigoActual){
@@ -2728,29 +2728,54 @@ if(verIngredientesBtn){
       }
     }
   }
+  // No confundir algunas palabras aisladas o una cifra con una etiqueta legible.
+  const CLAVE_OCR=/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|saturadas|energ(?:[ií]a|[eé]tico)|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional(?:es)?|contiene|leche|conservaci[oó]n|sal|fibra|kcal|ingredients|nutrition|protein|sugar|fat|made in|zutaten|nährwerte|ingrédients)\b/gi;
+  const CLAVE_NUT=/\b(?:prote[ií]nas|hidratos|az[uú]cares|grasas|saturadas|energ(?:[ií]a|[eé]tico)|sal|fibra|protein|sugar|fat)\b/i;
+  const VALOR_OCR=/\b\d{1,4}(?:[.,]\d{1,3})?\s*(?:kcal|kj|g|mg|ml|kg)\b/gi;
   function evaluarLectura(lectura){
     const texto=limpiarOCR(lectura?.data?.text).split("\n").filter((line,i,lines)=>line.length<15||line!==lines[i-1]).join("\n");
     const confianza=Number(lectura?.data?.confidence)||0;
+    const lineas=texto.split("\n").map(x=>x.trim()).filter(Boolean);
     const palabras=texto.match(/\p{L}+/gu)||[];
-    const largas=palabras.filter(s=>s.length>=4&&/[aeiouáéíóúü]/i.test(s));
+    const plausible=s=>s.length>=3&&/[aeiouáéíóúü]/i.test(s)&&!/(.)\1{2,}/i.test(s);
+    const largas=palabras.filter(s=>plausible(s)&&s.length>=4);
     const cortas=palabras.filter(s=>s.length<=2).length;
-    const claves=texto.match(/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|energ[ií]a|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional|contiene|leche|conservaci[oó]n|sal|fibra|kcal|ingredients|nutrition|protein|sugar|fat|made in|zutaten|nährwerte|ingrédients)\b/gi)||[];
-    const valores=texto.match(/\d(?:[.,]\d+)?\s*(?:kcal|kj|g|mg|ml|kg)\b/gi)||[];
+    const claves=texto.match(CLAVE_OCR)||[];
+    const valores=texto.match(VALOR_OCR)||[];
     const ruido=cortas/Math.max(1,palabras.length);
-    const fiable=confianza>=45&&texto.trim().length>=10&&(
-      (claves.length>0&&(largas.length>=2||valores.length>0)&&ruido<=.65)||
-      (confianza>=65&&largas.length>=3&&ruido<=.55)
+    let buenas=0,malas=0,letrasBuenas=0,letrasMalas=0,pares=0;
+    // Unidades aisladas solo cuentan cuando continúan una fila con nombre de nutriente.
+    for(let i=0;i<lineas.length;i++){
+      const linea=lineas[i],tokens=linea.match(/\p{L}+/gu)||[];
+      const val=(linea.match(VALOR_OCR)||[]).length;
+      const anterior=lineas[i-1]||"",siguiente=lineas[i+1]||"";
+      const filaNut=CLAVE_NUT.test(linea)&&val>0;
+      const filaPartida=CLAVE_NUT.test(anterior)&&(anterior.match(VALOR_OCR)||[]).length===0&&val>0&&/^\d/.test(linea);
+      const tituloNut=CLAVE_NUT.test(linea)&&!val&&/^\d/.test(siguiente)&&(siguiente.match(VALOR_OCR)||[]).length>0;
+      const origen=/\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]) en [\p{L} ]{3,}/iu.test(linea);
+      const cabeceraOrigen=/\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]|distribuid[oa]|importad[oa]) (?:en|por)\s*:?$/i;
+      const origenSeparado=(cabeceraOrigen.test(linea)&&siguiente.match(/\p{L}{4,}/u))||(cabeceraOrigen.test(anterior)&&tokens.some(plausible));
+      const redactada=tokens.filter(plausible).length>=2&&tokens.filter(x=>x.length<=2).length<=tokens.length*.5;
+      const valida=filaNut||filaPartida||tituloNut||origen||origenSeparado||redactada;
+      if(filaNut||filaPartida)pares++;
+      const carga=linea.replace(/\s/g,"").length;
+      if(valida){buenas++;letrasBuenas+=carga}
+      // Ignorar un código de barras, un lote o una cifra aislada sin atribuirles significado nutricional.
+      else if(/^\d{8,14}$/.test(linea)){continue}
+      else{malas++;letrasMalas+=carga}
+    }
+    const calidad=letrasBuenas/Math.max(1,letrasBuenas+letrasMalas);
+    const limpio=buenas>0&&malas<=Math.floor(buenas/4)&&calidad>=.77;
+    const fiable=confianza>=68&&texto.length>=10&&limpio&&ruido<=.60&&(
+      (pares>0&&claves.length>0)||
+      (claves.length>0&&largas.length>=2&&ruido<=.55)||
+      (confianza>=80&&largas.length>=3&&ruido<=.4)
     );
-    // Una lectura dudosa no se convierte en datos del producto: solo se ofrece
-    // el texto editable, para que el usuario decida si puede corregirlo.
-    const parcial=!fiable&&texto.trim().length>=8&&confianza>=25&&ruido<=.7&&(
-      (claves.length>0&&(largas.length>=2||valores.length>0))||
-      (confianza>=52&&largas.length>=2)
-    );
-    const puntuacion=confianza+Math.min(27,largas.length*2)+Math.min(20,claves.length*5)+Math.min(12,valores.length*3)-ruido*22;
-    // Evita detenerse si solo reconoció un par de palabras de una etiqueta amplia.
-    const suficiente=fiable&&confianza>=78&&(largas.length>=3||
-      (claves.length===1&&valores.length===1&&texto.length<=45)||
+    // Una lectura parcial no puede activar nutrición, voz ni guardado.
+    const parcial=!fiable&&confianza>=25&&buenas>0&&calidad>=.32&&
+      (pares>0||claves.length>0||confianza>=55&&largas.length>=3);
+    const puntuacion=confianza+Math.min(30,buenas*6)+Math.min(18,largas.length*2)+Math.min(16,pares*4)+calidad*20-malas*7-ruido*15;
+    const suficiente=fiable&&confianza>=80&&(largas.length>=3||pares===1&&valores.length===1&&malas===0||
       /\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]) en [\p{L} ]{3,}/iu.test(texto));
     return {texto,confianza,fiable,parcial,suficiente,puntuacion};
   }
@@ -2770,7 +2795,7 @@ if(verIngredientesBtn){
     actualizar.onclick=()=>{
       if(secuencia!==lqddMostrarSeq)return;
       const confirmado=limpiarOCR(texto.value);
-      if(!confirmado){ayuda.textContent="Escribe el texto que aparece en el envase.";return}
+      if(!confirmado||!evaluarLectura({data:{text:confirmado,confidence:100}}).fiable){ayuda.textContent="Aún hay líneas o símbolos ilegibles. Corrige el texto con el envase delante o haz una nueva foto.";return}
       renderEtiquetaL({...extraerEtiquetaL(confirmado),textoReconocido:confirmado});
     };
     review.appendChild(ayuda);review.appendChild(texto);review.appendChild(actualizar);
@@ -2791,21 +2816,22 @@ if(verIngredientesBtn){
     const inicio=Date.now(),ctx=canvas.getContext("2d",{willReadFrequently:true});
     const {width:w,height:h}=canvas;
     let mejor=null;
-    async function pasada(modo){
+    async function pasada(modo,rotar=false){
       await worker.setParameters({tessedit_pageseg_mode:String(modo),tessedit_do_invert:"1"});
-      const lectura=evaluarLectura(await worker.recognize(canvas));
+      const lectura=evaluarLectura(await worker.recognize(canvas,rotar?{rotateAuto:true}:{}));
       mejor=mejorLectura(mejor,lectura);onCandidate(mejor);
       return lectura;
     }
     // El primer intento conserva todo el detalle y el color original.
-    const primera=await pasada(6);
+    const vertical=h>w*1.12;
+    const primera=await pasada(vertical?11:6);
     if(primera.suficiente)return primera;
     pct.textContent="Mejorando el contraste de la letra pequeña…";
     const pixels=ctx.getImageData(0,0,w,h);
     contrasteLocal(pixels.data,w,h);
     ctx.putImageData(pixels,0,0);
     // Modo de texto disperso: tolera columnas, saltos y letras aisladas del envase.
-    await pasada(11);
+    await pasada(vertical?6:11,true);
     if(mejor.suficiente)return mejor;
     // Un último intento solo si los anteriores fueron rápidos. PSM 4 permite
     // reconocer columnas y líneas con distinta altura (tablas nutricionales).
@@ -2862,7 +2888,7 @@ if(verIngredientesBtn){
       }else if(parcial){
         revisarLecturaParcial(lectura);
       }else{
-        pedirNuevaFoto("No se distingue el texto tras los reintentos. Prueba la cámara del teléfono para obtener una foto con mayor resolución, o fotografía menos líneas de cerca, sin reflejos.");
+        pedirNuevaFoto("No se ha podido leer texto válido. Acerca el móvil hasta llenar la foto con la etiqueta. Si sigue fallando, usa la cámara del teléfono. No se han guardado datos.");
       }
       barra.style.width="100%";pct.textContent=fiable?"Lectura terminada":parcial?"Revisa el texto":"Repite la foto";res.style.display="block";
     }catch(e){
@@ -2908,7 +2934,7 @@ if(verIngredientesBtn){
     const modal=document.createElement("div");
     modal.id="lqddRevisionFotoEtiqueta";
     modal.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
-    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.15rem;margin:8px'>Revisa la fotografía</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><img id='lqddVistaFotoEtiqueta' alt='Vista previa de la etiqueta' style='max-width:100%;max-height:100%;object-fit:contain'></div><div style='color:white;text-align:center;padding:12px;font-size:.95rem'>¿Se lee bien el texto de la etiqueta?</div><div style='display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px'><button id='lqddProbarFotoEtiqueta' type='button' style='width:100%;background:#aa151b;color:#ffd400;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:1.05rem'>Leer esta foto</button><button id='lqddOtraFotoEtiqueta' type='button' style='width:100%;background:#6b4e00;color:white;padding:14px;border:0;border-radius:12px;font-weight:bold'>📸 Hacer otra foto</button><button id='lqddNoProbarFotoEtiqueta' type='button' style='width:100%;background:#444;color:white;padding:12px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button></div>";
+    modal.innerHTML="<div style='color:#ffd400;font-weight:900;font-size:1.15rem;margin:8px'>Revisa la fotografía</div><div style='width:100%;max-width:560px;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #ffd400;border-radius:14px;background:#111'><img id='lqddVistaFotoEtiqueta' alt='Vista previa de la etiqueta' style='max-width:100%;max-height:100%;object-fit:contain'></div><div style='color:white;text-align:center;padding:12px;font-size:.95rem'>Comprueba que se distinguen todas las letras. Si no, acércate y haz otra foto.</div><div style='display:flex;flex-direction:column;gap:10px;width:100%;max-width:560px'><button id='lqddProbarFotoEtiqueta' type='button' style='width:100%;background:#aa151b;color:#ffd400;padding:16px;border:0;border-radius:12px;font-weight:900;font-size:1.05rem'>Leer esta foto</button><button id='lqddOtraFotoEtiqueta' type='button' style='width:100%;background:#6b4e00;color:white;padding:14px;border:0;border-radius:12px;font-weight:bold'>📸 Hacer otra foto</button><button id='lqddNoProbarFotoEtiqueta' type='button' style='width:100%;background:#444;color:white;padding:12px;border:0;border-radius:12px;font-weight:bold'>Cancelar</button></div>";
     document.body.appendChild(modal);
     E("lqddVistaFotoEtiqueta").src=urlFotoEtiquetaPendiente;
     E("lqddProbarFotoEtiqueta").onclick=()=>{
@@ -3011,7 +3037,7 @@ if(verIngredientesBtn){
       <div class="label-head"><strong>Fotografiar etiqueta</strong><button type="button" id="lqddCancelarCamEtiqueta">Cerrar</button></div>
       <div class="label-preview"><div class="label-frame"><video id="lqddVideoEtiqueta" autoplay muted playsinline></video><div id="etGuia" aria-hidden="true"></div></div></div>
       <div class="label-controls">
-        <button id="etZona" type="button" aria-pressed="true" disabled>Zona de texto</button>
+        <button id="etZona" type="button" aria-pressed="false" disabled>Foto completa</button>
         <div class="label-tools">
           <button type="button" id="etUno" aria-pressed="true" disabled>1×</button>
           <button type="button" id="etDos" aria-pressed="false" disabled>2×</button>
@@ -3055,7 +3081,7 @@ if(verIngredientesBtn){
       track.onended=errorCamara;
       let estado={zoom:1,digital:1,torch:false},ocupada=false;
       const zona=E("etZona"),guia=E("etGuia");
-      let recorte=true,centro=.5,anuncio="",intervalo;
+      let recorte=false,centro=.5,anuncio="",intervalo;
       const muestra=document.createElement("canvas");
       muestra.width=240;muestra.height=120;
       const ctxM=muestra.getContext?.("2d",{willReadFrequently:true});
@@ -3082,7 +3108,7 @@ if(verIngredientesBtn){
       }
       zona.onclick=()=>{recorte=!recorte;centro=.5;marcar();actualizarGuia()};
       function actualizarGuia(){
-        anuncio=recorte?"Arrastra el marco al texto. Deja fuera el código de barras.":"Se leerá toda la foto. Pulsa Foto completa para recortar.";
+        anuncio=recorte?"Arrastra el marco hasta cubrir el texto que quieres leer.":"Acerca la etiqueta hasta que las letras llenen la pantalla. Pulsa Foto completa para recortar.";
         ayuda.textContent=anuncio;
       }
       let dedo=null;
