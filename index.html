@@ -431,12 +431,16 @@ function actualizarBotonVoz(){
   b.setAttribute("aria-pressed",String(vozActiva));
   b.title=vozActiva?"Silenciar voz":"Activar voz";
 }
-function hablar(texto,{etiqueta=false,directa=false}={}){
+function hablar(texto,{etiqueta=false,directa=false,alTerminar=null}={}){
   detenerVozLQDD();
   const turno=turnoVoz;
   if((!vozActiva&&!directa)||!texto||!("speechSynthesis" in window))return false;
   const vigente=()=>turno===turnoVoz&&(vozActiva||directa);
-  const terminar=()=>{if(turno===turnoVoz)marcarVozEtiquetaLQDD(false)};
+  const terminar=(completa=false)=>{
+    if(turno!==turnoVoz)return;
+    marcarVozEtiquetaLQDD(false);
+    if(completa&&typeof alTerminar==="function")alTerminar();
+  };
   try{
     const limpio=String(texto).replace(/<[^>]*>/g," ")
       .replace(/[🟢🟡⚪📦🏷️📄⚖️🗂️🌍🏭📌⚠️📍🔎🏢🧪]/g," ")
@@ -457,13 +461,13 @@ function hablar(texto,{etiqueta=false,directa=false}={}){
     let i=0;
     const siguiente=()=>{
       if(!vigente())return;
-      if(i>=trozos.length){terminar();return}
+      if(i>=trozos.length){terminar(true);return}
       const u=new SpeechSynthesisUtterance(trozos[i++]);
       u.lang=vozES?vozES.lang:"es-ES";
       if(vozES)u.voice=vozES;
       u.rate=directa ? .9 : .92;u.pitch=1;u.volume=1;
       u.onend=()=>{if(vigente())setTimeout(siguiente,80)};
-      u.onerror=terminar;
+      u.onerror=()=>terminar(false);
       try{speechSynthesis.speak(u)}catch(e){terminar()}
     };
     const iniciar=()=>{
@@ -508,57 +512,45 @@ if('speechSynthesis' in window){
   window.speechSynthesis.onvoiceschanged=()=>{ try{speechSynthesis.getVoices();}catch(e){} };
 }
 
-function hablarResultadoCompleto(info, codigo, paisPrefijo, frase, paisFab, tieneFabricacion){
+// Un resumen por escaneo: si la nutrición llega después, se añade al final
+// solo mientras siga vigente la misma lectura de voz y el mismo producto.
+let calidadVozPendiente=null;
+function completarCalidadVoz(p){
+  if(calidadVozPendiente!==p)return;
+  if(p.turno!==turnoVoz||p.seq!==lqddMostrarSeq||!vozActiva){calidadVozPendiente=null;return}
+  if(!p.baseTerminada||!p.lista)return;
+  calidadVozPendiente=null;
+  if(p.texto)hablar(p.texto);
+}
+window.LQDD_resumenNutriVozDisponible=(codigo,texto)=>{
+  const p=calidadVozPendiente;
+  if(!p||p.codigo!==String(codigo))return;
+  p.lista=true;p.texto=texto||"";
+  completarCalidadVoz(p);
+};
+function hablarResultadoCompleto(info,codigo,paisPrefijo,frase,paisFab,tieneFabricacion){
+  calidadVozPendiente=null;
+  if(!vozActiva)return;
   const partes=[];
-  if(codigo) partes.push("Código: "+codigo);
-  if(frase) partes.push(frase);
-  if(paisPrefijo) partes.push("País según el código: "+paisPrefijo);
-  if(info && info.nombre) partes.push("Producto: "+info.nombre);
-  if(info && info.marca) partes.push("Marca: "+info.marca);
-   if(info && limpiarFabricanteLQDD(info.fabricante)) partes.push("Empresa/fabricante registrado: "+limpiarFabricanteLQDD(info.fabricante));
-  if(info && info.denominacion) partes.push("Denominación: "+info.denominacion);
-  if(info && info.cantidad) partes.push("Cantidad: "+info.cantidad);
-  if(info && info.categoria) partes.push("Categoría: "+info.categoria);
-  if(info && info.ori) partes.push("Origen declarado: "+info.ori);
-  if(tieneFabricacion && paisFab){
-    partes.push((info.prod && info.prod.nivel==="confirmado"?"Fabricado en ":"Evidencia de establecimiento en ")+paisFab);
-    if(info.prod && info.prod.detalle) partes.push("Detalle: "+info.prod.detalle);
-  }else{
-    partes.push("Fabricación: no disponible.");
+  if(frase)partes.push(frase);
+  if(info?.nombre)partes.push("Producto: "+info.nombre);
+  if(paisPrefijo)partes.push("País según el código: "+paisPrefijo);
+  if(info?.ori)partes.push("Origen declarado: "+info.ori);
+  if(tieneFabricacion&&paisFab){
+    partes.push((info?.prod?.nivel==="confirmado"?"Fabricado en ":"País asociado: ")+paisFab);
+  }else partes.push("Fabricación no confirmada");
+  const resumen=window.scannerNutri?.resumenVoz?.(codigo);
+  if(resumen?.listo){
+    if(resumen.texto)partes.push(resumen.texto);
+    hablar(partes.join(". "));
+    return;
   }
-  if(info && info.fab) partes.push("Lugar registrado: "+info.fab);
-  if(info && info.envasado && info.envasado.pais) partes.push("País asociado al envasador: "+info.envasado.pais);
-  if(info && info.packaging) partes.push("Envase: "+info.packaging);
-  if(info && info.emb) partes.push("Código de trazabilidad: "+info.emb);
-  if(info && info.customer) partes.push("Datos de empresa: "+info.customer);
-  if(info && info.ingredients) partes.push("Ingredientes: "+info.ingredients);
-  if(info && info.alergenos) partes.push("Alérgenos: "+info.alergenos);
-  const et=info && info.etiquetaL;
-  if(et){
-    partes.push("Información de la etiqueta guardada.");
-    if(et.fabricadoEn) partes.push("Fabricado en: "+et.fabricadoEn);
-    if(et.fabricante) partes.push("Fabricante: "+et.fabricante);
-    if(et.envasadoEn) partes.push("Envasado en: "+et.envasadoEn);
-    if(et.envasadoPor) partes.push("Envasado por: "+et.envasadoPor);
-    if(et.importadoPor) partes.push("Importado por: "+et.importadoPor);
-    if(et.procesado) partes.push("Procesado: "+et.procesado);
-    if(et.distribuidoPor) partes.push("Distribuido por: "+et.distribuidoPor);
-    if(et.etiquetadoPor) partes.push("Etiquetado por: "+et.etiquetadoPor);
-    if(et.acondicionadoPor) partes.push("Acondicionado por: "+et.acondicionadoPor);
-    if(et.origen) partes.push("Origen declarado en la etiqueta: "+et.origen);
-    if(et.direccion) partes.push("Dirección: "+et.direccion);
-    if(et.ciudad) partes.push("Ciudad: "+et.ciudad);
-    if(et.provincia) partes.push("Provincia: "+et.provincia);
-    if(et.pais) partes.push("País detectado en la etiqueta: "+et.pais);
-    if(et.ingredientes&&et.ingredientes!==info.ingredients) partes.push("Ingredientes de la etiqueta: "+et.ingredientes);
-    if(et.alergenos&&et.alergenos!==info.alergenos) partes.push("Alérgenos de la etiqueta: "+et.alergenos);
+  const p={codigo:String(codigo),seq:lqddMostrarSeq,turno:0,baseTerminada:false,lista:false,texto:""};
+  if(hablar(partes.join(". "),{alTerminar:()=>{
+    p.baseTerminada=true;completarCalidadVoz(p);
+  }})){
+    p.turno=turnoVoz;calidadVozPendiente=p;
   }
-  if(info && info.evidencias && info.evidencias.length>1){
-    info.evidencias.slice(0,4).forEach(e=>{
-      if(e && (e.pais || e.detalle)) partes.push("Evidencia adicional: "+(e.pais||"")+(e.detalle?". "+e.detalle:""));
-    });
-  }
-  hablar(partes.join(". "));
 }
 function fanfarriaEspana(){
   try{
@@ -1533,8 +1525,7 @@ function pintar(silencio, sinGuardar){
   if(vozActiva && !silencio && !sinGuardar){ if(paisPrefijo==="España") fanfarriaEspana(); if(paisPrefijo==="Marruecos") pitidoEmergencia(); }
   const detalle=tieneFabricacion?(info.prod.nivel==="confirmado"?"El producto tiene un dato de fabricación declarado en "+paisFab:(info.prod.voz||"Hay una evidencia asociada a un establecimiento en "+paisFab+", pero no demuestra por sí sola la fabricación")):"El prefijo GS1 corresponde a "+paisPrefijo+", pero no hay una evidencia pública suficiente para confirmar dónde se fabricó.";
   if(!sinGuardar){
-    // La voz debe leer también la información de la etiqueta que se recuperó
-    // automáticamente al volver a escanear el mismo producto.
+    // Resumen breve automático: producto, origen y valoración nutricional.
     hablarResultadoCompleto(info,codigo,paisPrefijo,frase,paisFab,tieneFabricacion);
   }
   if(!sinGuardar){
@@ -2484,8 +2475,12 @@ if(verIngredientesBtn){
     const filas=[];
     if(parcial){
       filas.push("<div role='status' style='background:#fff3d4;border:1px solid #e8c256;border-radius:10px;padding:10px;margin-bottom:10px'><b>Lectura parcial"+(revisado?" revisada":"")+"</b><div style='font-size:.86rem;margin-top:4px'>Datos detectados, no verificados. Comprueba los datos con el envase. No se modificarán los datos guardados ni la valoración nutricional.</div></div>");
-      const aditivos=codigosAditivosEtiquetaL(r.textoReconocido);
-      if(aditivos.length)filas.push("<div style='margin:7px 0'><b>Posibles códigos de aditivos:</b> "+escL(aditivos.join(", "))+" <small>(comprueba los números en la etiqueta)</small></div>");
+    }
+    const aditivosFoto=window.scannerNutri?.detectarAditivos?.(r.textoReconocido||r.ingredientes||"")||
+      codigosAditivosEtiquetaL(r.textoReconocido).map(code=>({code,name:"",role:""}));
+    if(aditivosFoto.length){
+      const lista=aditivosFoto.map(a=>"<div style='margin:5px 0'><b>"+escL(a.code.toUpperCase().replace(/^E-?/,"E "))+"</b>"+(a.name?" · "+escL(a.name):"")+(a.role?"<small style='display:block'>"+escL(a.role)+"</small>":"")+"</div>").join("");
+      filas.push("<details style='margin:8px 0;background:#f1f5f9;border-radius:9px;padding:10px'><summary style='font-weight:750'>Posibles aditivos de la fotografía ("+aditivosFoto.length+")</summary>"+lista+"<small>Comprueba los códigos y los nombres en el envase. No se modifica la valoración nutricional.</small></details>");
     }
     const add=(label,val,icon)=>{if(val)filas.push("<div style='margin:5px 0'>"+icon+" <b>"+label+":</b> "+escL(val)+"</div>");};
     add("Fabricado en",r.fabricadoEn,"🏭");
@@ -3300,6 +3295,7 @@ if(verIngredientesBtn){
 })();
 </script>
 
-  <script src="nutrition.js?v=22" defer></script>
+  <script src="aditivos.js?v=1" defer></script>
+  <script src="nutrition.js?v=23" defer></script>
 </body>
 </html>
