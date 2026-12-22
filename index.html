@@ -2432,7 +2432,9 @@ if(verIngredientesBtn){
     const lineasNut=raw.split("\n").map(x=>x.trim()).filter(Boolean);
     const corregirNumeroNut=(valor,unidad)=>{
       let v=String(valor??"").replace(",",".").replace(/\s+/g,"").trim();
-      if(!v) return "";
+      // Un entero como "09" puede ser una lectura incorrecta de "0 g".
+      // No adivinar si falta una coma o se confundió una unidad con un dígito.
+      if(!v||/^0\d/.test(v))return "";
       return v.replace(".",",")+(unidad?" "+unidad:"");
     };
     const buscarValorNut=(patron,unidad,tipo)=>{
@@ -2446,7 +2448,8 @@ if(verIngredientesBtn){
         if(!m)continue;
         const v=Number(m[1].replace(",","."));
         if(!Number.isFinite(v)||v>(m[2]?.toLowerCase()==="mg"?100000:100))continue;
-        return corregirNumeroNut(m[1],m[2]||unidad);
+        const resultado=corregirNumeroNut(m[1],m[2]||unidad);
+        if(resultado)return resultado;
       }
       return "";
     };
@@ -2466,9 +2469,24 @@ if(verIngredientesBtn){
     return r;
   }
 
-  async function renderEtiquetaL(r){
+  function codigosAditivosEtiquetaL(texto){
+    return [...new Set([...String(texto||"").matchAll(/\bE[\s-]?(\d{3,4}[a-z]?)\b/gi)].map(m=>"E-"+m[1].toUpperCase()))];
+  }
+  function lecturaParcialL(texto){
+    const confirmado=limpiarOCR(texto);
+    const r=extraerEtiquetaL(confirmado);
+    // Las pistas geográficas inferidas no se presentan a partir de OCR parcial.
+    for(const k of ["ciudad","provincia","pais","codigoPostal","mapaMundial","direccion"])r[k]="";
+    return {...r,textoReconocido:confirmado};
+  }
+  async function renderEtiquetaL(r,{parcial=false,revisado=false}={}){
     detenerVozLQDD();
     const filas=[];
+    if(parcial){
+      filas.push("<div role='status' style='background:#fff3d4;border:1px solid #e8c256;border-radius:10px;padding:10px;margin-bottom:10px'><b>Lectura parcial"+(revisado?" revisada":"")+"</b><div style='font-size:.86rem;margin-top:4px'>Datos detectados, no verificados. Comprueba los datos con el envase. No se modificarán los datos guardados ni la valoración nutricional.</div></div>");
+      const aditivos=codigosAditivosEtiquetaL(r.textoReconocido);
+      if(aditivos.length)filas.push("<div style='margin:7px 0'><b>Posibles códigos de aditivos:</b> "+escL(aditivos.join(", "))+" <small>(comprueba los números en la etiqueta)</small></div>");
+    }
     const add=(label,val,icon)=>{if(val)filas.push("<div style='margin:5px 0'>"+icon+" <b>"+label+":</b> "+escL(val)+"</div>");};
     add("Fabricado en",r.fabricadoEn,"🏭");
     add("Fabricante",r.fabricante,"🏢");
@@ -2489,7 +2507,7 @@ if(verIngredientesBtn){
       const nf=[];
       const na=(k,l)=>{if(r.nutricion[k])nf.push("<div style='margin:3px 0'><b>"+l+":</b> "+escL(r.nutricion[k])+"</div>");};
       na("energiaKcal","Energía");na("energiaKj","Energía en kJ");na("grasas","Grasas");na("saturadas","de las cuales saturadas");na("hidratos","Hidratos de carbono");na("azucares","de los cuales azúcares");na("proteinas","Proteínas");na("sal","Sal");na("fibra","Fibra");
-      if(nf.length) filas.push("<details style='margin:10px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:9px'><summary style='font-weight:800;cursor:pointer'>📊 Valores nutricionales detectados</summary>"+nf.join("")+"</details>");
+      if(nf.length) filas.push("<details"+(parcial?" open":"")+" style='margin:10px 0;padding:10px;background:#fff7d6;border:1px solid #e0c45c;border-radius:9px'><summary style='font-weight:800;cursor:pointer'>"+(parcial?"📊 Valores pendientes de comprobar":"📊 Valores nutricionales detectados")+"</summary>"+nf.join("")+"</details>");
     }
     if(r.mapaMundial) filas.push("<div style='margin:5px 0;font-size:.85rem;color:#5a4200'>🗺️ Según el mapa mundial (OpenStreetMap): "+escL(r.mapaMundial)+" <i>(pista, no una declaración de la etiqueta)</i></div>");
     E("lqddTextoEtiqueta").innerHTML=filas.length?filas.join(""):"<small>Se reconoce texto, pero faltan campos claros. Revisa la transcripción antes de usarla.</small>";
@@ -2524,7 +2542,7 @@ if(verIngredientesBtn){
       b.type="button";
       b.textContent="Escuchar etiqueta";
       b.style.cssText="display:block;width:100%;margin:14px 0 4px;padding:14px 10px;border:0;border-radius:12px;background:#b5121b;color:#ffd400;font-size:1rem;font-weight:900;cursor:pointer;";
-      const textoCompleto=r.textoReconocido||vozEtiqueta.join(". ");
+      const textoCompleto=(parcial?"Lectura parcial, no verificada. ":"")+(r.textoReconocido||vozEtiqueta.join(". "));
       b.setAttribute("aria-pressed","false");
       b.onclick=()=>{
         if(vozEtiquetaEnCurso){detenerVozLQDD();return}
@@ -2535,21 +2553,30 @@ if(verIngredientesBtn){
 
     // Intento automático. Si el navegador lo bloquea por venir de una operación
     // asíncrona, el botón anterior permite iniciar la lectura con un toque.
-    if(hayDatoEtiquetaL(r)&&vozEtiqueta.length && typeof hablar==="function") hablar("Información de la etiqueta. "+vozEtiqueta.join(". "),{etiqueta:true});
+    if(!parcial&&hayDatoEtiquetaL(r)&&vozEtiqueta.length && typeof hablar==="function") hablar("Información de la etiqueta. "+vozEtiqueta.join(". "),{etiqueta:true});
 
     const codigoActual=window.LQDD_getCodigoActual?.();
     const secuenciaEtiqueta=lqddMostrarSeq;
     const review=document.createElement("section");
     review.className="review";
-    review.innerHTML='<p>Revisa el texto antes de guardarlo. Comprueba los alérgenos en el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
+    review.innerHTML=parcial
+      ? '<details><summary>Ver y corregir el texto reconocido</summary><p style="font-size:.85rem;margin-top:8px">Edita lo que necesites o borra las líneas ilegibles. Puedes revisar solo una parte.</p><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Aplicar texto revisado</button></details><div role="status"></div>'
+      : '<p>Revisa el texto antes de guardarlo. Comprueba los alérgenos en el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
     const input=review.querySelector("textarea"),aviso=review.querySelector('[role="status"]');
     input.value=r.textoReconocido||"";
+    if(parcial&&!hayDatoEtiquetaL(r)&&!codigosAditivosEtiquetaL(r.textoReconocido).length)review.querySelector("details").open=true;
     review.querySelector(".parse").onclick=()=>{
+      if(secuenciaEtiqueta!==lqddMostrarSeq)return;
       const texto=limpiarOCR(input.value);
-      if(!texto||!evaluarLectura({data:{text:texto,confidence:100}}).fiable){aviso.textContent="Corrige las líneas ilegibles antes de actualizar la lectura.";return}
-      renderEtiquetaL({...extraerEtiquetaL(texto),textoReconocido:texto});
+      if(!texto||!(/[\p{L}\p{N}]{2,}/u.test(texto))){aviso.textContent="Introduce al menos el fragmento legible de la etiqueta.";return}
+      // La calidad del OCR no es una prueba de la validez de una edición humana.
+      // Si sigue siendo una lectura parcial, permitir verla sin compartirla.
+      const completa=!parcial&&evaluarLectura({data:{text:texto,confidence:100}}).fiable;
+      if(completa)renderEtiquetaL({...extraerEtiquetaL(texto),textoReconocido:texto});
+      else renderEtiquetaL(lecturaParcialL(texto),{parcial:true,revisado:true});
+      situarEtiqueta();
     };
-    if(codigoActual){
+    if(codigoActual&&!parcial){
       const guardarBtn=document.createElement("button");
       guardarBtn.textContent="Guardar en LQDD · "+codigoActual;
       guardarBtn.type="button";
@@ -2584,7 +2611,19 @@ if(verIngredientesBtn){
           guardarBtn.disabled=false;input.disabled=false;review.querySelector(".parse").disabled=false;
         }
       };
-    }else aviso.textContent="Lectura sin vincular. Escanea primero el código para guardar la etiqueta con su producto.";
+    }else if(!parcial)aviso.textContent="Lectura sin vincular. Escanea primero el código para guardar la etiqueta con su producto.";
+    else{
+      const acciones=document.createElement("div");
+      acciones.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:8px";
+      const repetir=document.createElement("button");
+      repetir.type="button";repetir.textContent="Fotografiar otra zona";
+      repetir.onclick=async()=>{if(activo)await parar();abrirCamaraEtiqueta(true)};
+      const externa=document.createElement("button");
+      externa.type="button";externa.textContent="Usar cámara del teléfono";
+      externa.onclick=async()=>{if(activo)await parar();E("lqddFotoEtiqueta").click()};
+      acciones.append(repetir,externa);
+      review.appendChild(acciones);
+    }
     E("lqddTextoEtiqueta").appendChild(review);
     const ib=E("lqddIngredientesEtiqueta"), bx=E("lqddIngredientesBox");
     ib.style.display=r.ingredientes?"block":"none";
@@ -2598,7 +2637,7 @@ if(verIngredientesBtn){
       if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
       bx.innerHTML=h;bx.style.display="block";ib.textContent="Ocultar ingredientes";
       requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
-      if(typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""),{etiqueta:true});
+      if(!parcial&&typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""),{etiqueta:true});
     };
   }
 
@@ -2778,8 +2817,10 @@ if(verIngredientesBtn){
       (confianza>=80&&largas.length>=3&&ruido<=.4)
     );
     // Una lectura parcial no puede activar nutrición, voz ni guardado.
-    const parcial=!fiable&&confianza>=25&&buenas>0&&calidad>=.32&&
-      (pares>0||claves.length>0||confianza>=55&&largas.length>=3);
+    const parcial=!fiable&&confianza>=25&&(
+      buenas>0&&calidad>=.32&&(pares>0||claves.length>0||confianza>=55&&largas.length>=3)
+      ||codigosAditivosEtiquetaL(texto).length>=2
+    );
     const puntuacion=confianza+Math.min(30,buenas*6)+Math.min(18,largas.length*2)+Math.min(16,pares*4)+calidad*20-malas*7-ruido*15;
     const suficiente=fiable&&confianza>=80&&(largas.length>=3||pares===1&&valores.length===1&&malas===0||
       /\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]) en [\p{L} ]{3,}/iu.test(texto));
@@ -2791,21 +2832,7 @@ if(verIngredientesBtn){
     return nivel(a)!==nivel(b)?(nivel(b)>nivel(a)?b:a):(b.puntuacion>a.puntuacion?b:a);
   }
   function revisarLecturaParcial(lectura){
-    pedirNuevaFoto("Lectura incompleta. Revisa lo que se ha podido distinguir o vuelve a fotografiar la etiqueta. No se ha guardado ningún dato.");
-    const box=E("lqddTextoEtiqueta");
-    const review=document.createElement("section");review.className="review";
-    const texto=document.createElement("textarea");texto.setAttribute("aria-label","Texto reconocido parcialmente");texto.rows=6;texto.value=lectura.texto;
-    const ayuda=document.createElement("p");ayuda.textContent="Corrige el texto con el envase delante antes de utilizarlo.";
-    const actualizar=document.createElement("button");actualizar.type="button";actualizar.textContent="Confirmar texto revisado";
-    const secuencia=lqddMostrarSeq;
-    actualizar.onclick=()=>{
-      if(secuencia!==lqddMostrarSeq)return;
-      const confirmado=limpiarOCR(texto.value);
-      if(!confirmado||!evaluarLectura({data:{text:confirmado,confidence:100}}).fiable){ayuda.textContent="Aún hay líneas o símbolos ilegibles. Corrige el texto con el envase delante o haz una nueva foto.";return}
-      renderEtiquetaL({...extraerEtiquetaL(confirmado),textoReconocido:confirmado});
-    };
-    review.appendChild(ayuda);review.appendChild(texto);review.appendChild(actualizar);
-    box.replaceChildren(box.children[0],review,box.children[1],box.children[2]);
+    return renderEtiquetaL(lecturaParcialL(lectura.texto),{parcial:true});
   }
   function pedirNuevaFoto(mensaje){
     const box=E("lqddTextoEtiqueta");
@@ -2916,9 +2943,9 @@ if(verIngredientesBtn){
         datos.confianzaOCR=Math.round(confianza);
         await renderEtiquetaL(datos);
       }else if(parcial){
-        revisarLecturaParcial(lectura);
+        await revisarLecturaParcial(lectura);
       }else{
-        pedirNuevaFoto("No se ha podido leer texto válido. Acerca el móvil hasta llenar la foto con la etiqueta. Si sigue fallando, usa la cámara del teléfono. No se han guardado datos.");
+        pedirNuevaFoto("No se ha podido distinguir el texto. Acerca el móvil y fotografía solo la zona de ingredientes o la tabla nutricional, evitando reflejos. No se han guardado datos.");
       }
       barra.style.width="100%";pct.textContent=fiable?"Lectura terminada":parcial?"Revisa el texto":"Repite la foto";res.style.display="block";
     }catch(e){
@@ -3058,7 +3085,7 @@ if(verIngredientesBtn){
     }
     return {luz,cambiar};
   }
-  async function abrirCamaraEtiqueta(){
+  async function abrirCamaraEtiqueta(preferirZona=false){
     detenerVozLQDD();
     const externa=()=>E("lqddFotoEtiqueta").click();
     if(!navigator.mediaDevices?.getUserMedia){externa();return}
@@ -3116,7 +3143,7 @@ if(verIngredientesBtn){
       track.onended=errorCamara;
       let estado={zoom:1,digital:1,torch:false},ocupada=false;
       const zona=E("etZona"),guia=E("etGuia");
-      let recorte=false,centro=.5,anuncio="",intervalo;
+      let recorte=preferirZona,centro=.5,anuncio="",intervalo;
       const muestra=document.createElement("canvas");
       muestra.width=240;muestra.height=120;
       const ctxM=muestra.getContext?.("2d",{willReadFrequently:true});
