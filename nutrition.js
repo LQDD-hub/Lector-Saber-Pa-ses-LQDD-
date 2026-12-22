@@ -36,20 +36,64 @@ const ALLERGEN_NAMES={gluten:"Gluten",milk:"Leche",eggs:"Huevos",egg:"Huevos",fi
 const NOVA={1:"Sin procesar o mínimamente procesado",2:"Ingrediente culinario procesado",3:"Alimento procesado",4:"Alimento ultraprocesado"};
 const GRADE={a:"Perfil más favorable",b:"Perfil favorable",c:"Perfil intermedio",d:"Perfil menos favorable",e:"Perfil menos favorable"};
 function normalize(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
-function additiveInfo(code){
-  const root=code.match(/^e\d{3,4}/)?.[0],specific=ADD[code]||(root==="e960"?ADD.e960:null);
-  return {code,name:specific?.[0]||"",role:specific?.[1]||""};
+function codigoAditivo(t){
+  const c=String(t||"").toLowerCase().replace(/^en:/,"").replace(/\s/g,"").replace(/^e-/,"e").replace(/\(([ivx]+)\)/g,"-$1");
+  return /^e\d{3,4}[a-z]?(?:-[ivx]+)?$/.test(c)?c:"";
 }
+function additiveInfo(code){
+  code=codigoAditivo(code);
+  const root=code.match(/^e\d{3,4}[a-z]?/)?.[0],fam=code.match(/^e\d{3,4}/)?.[0];
+  const cat=window.LQDD_ADITIVOS||{};
+  const exact=cat[code]||ADD[code],base=cat[root]||ADD[root]||cat[fam]||ADD[fam];
+  return {code,name:exact?.[0]||base?.[0]||"",role:exact?.[1]||ADD[code]?.[1]||base?.[1]||""};
+}
+const nombreAditivo=[
+  ["e296",/\bacido malico\b/],["e327",/\blactato (?:calcico|de calcio)\b/],
+  ["e330",/\bacido citrico\b/],["e331",/\bcitratos? (?:de sodio|sodicos?)\b/],
+  ["e332",/\bcitratos? (?:de potasio|potasicos?)\b/],["e414",/\bgoma (?:arabiga|arabe|de acacia)\b/],
+  ["e444",/\bacetato (?:de )?isobutirato de sacarosa\b/],["e445",/\besteres glic[eé]ridos de (?:colofonia|resina) de madera\b/],
+  ["e200",/\bacido sorbico\b/],["e202",/\bsorbato (?:potasico|de potasio)\b/],["e211",/\bbenzoato (?:sodico|de sodio)\b/],
+  ["e300",/\bacido ascorbico\b/],["e322",/\blecitinas?\b/],["e407",/\bcarragenanos?\b/],["e412",/\bgoma guar\b/],
+  ["e415",/\bgoma xantana\b/],["e440",/\bpectinas?\b/],["e621",/\bglutamato monosodico\b/],
+  ["e420",/\bsorbitol\b/],["e421",/\bmanitol\b/],["e950",/\bacesulfam[oe](?:\s*k|\s*potasico|\s*de potasio)?\b/],
+  ["e951",/\baspartam[oe]\b/],["e952",/\bciclamat[oe]s?\b|\bacido ciclamico\b/],["e953",/\bisomalt(?:osa|itol)?\b/],
+  ["e954",/\bsacarin[ae]s?\b/],["e955",/\bsucralos[ae]\b/],["e956",/\balitam[oe]\b/],["e957",/\btaumatina\b/],
+  ["e959",/\bneohesperidina\b/],["e960",/\bglucosidos? de esteviol\b/],["e961",/\bneotam[oe]\b/],
+  ["e962",/\bsal de aspartam[oe][ -]+acesulfam[oe]\b/],["e964",/\bjarabe de poliglicitol\b/],
+  ["e965",/\bmaltitol(?:es)?\b/],["e966",/\blactitol\b/],["e967",/\bxilitol\b/],["e968",/\beritritol\b/],["e969",/\badvantam[oe]\b/]
+];
+function detectarAditivos(ingredientes,tags=[]){
+  const codes=new Set((Array.isArray(tags)?tags:[]).map(codigoAditivo).filter(Boolean));
+  for(const m of String(ingredientes||"").matchAll(/\bE[\s-]?(\d{3,4}[a-z]?(?:\([ivx]+\)|-[ivx]+)?)(?![\w])/gi)){
+    const c=codigoAditivo("e"+m[1]);if(c)codes.add(c);
+  }
+  const texto=normalize(ingredientes);
+  const sinCompuesto=texto.replace(/\bsal de aspartam[oe][ -]+acesulfam[oe]\b/g," ");
+  for(const [code,re] of nombreAditivo){
+    const zona=code==="e950"||code==="e951"?sinCompuesto:texto;
+    const hit=re.exec(zona);
+    if(!hit)continue;
+    const prev=zona.slice(Math.max(0,hit.index-28),hit.index);
+    if(/\b(?:sin|no contiene|libre de)\s+(?:\w+\s+){0,2}$/.test(prev))continue;
+    if(![...codes].some(c=>c===code||c.startsWith(code+"-")||(/^e960[a-d]$/.test(c)&&code==="e960")))codes.add(code);
+  }
+  return [...codes].slice(0,100).map(additiveInfo);
+}
+function esEdulcorante(a){return /edulcorante/i.test(a.role||"")}
+function fraseCalidad(d){
+  const grade=String(d?.grade||"").toLowerCase();
+  if(/^[a-e]$/.test(grade))return "Calidad nutricional, Nutri Score "+grade.toUpperCase()+", "+GRADE[grade].toLowerCase();
+  if(d?.gradeStatus==="not-applicable")return "";
+  return d?"Calidad nutricional no disponible":"";
+}
+function avisarCalidad(c,d){window.LQDD_resumenNutriVozDisponible?.(c,fraseCalidad(d))}
 function parseQuality(p){
   const raw=String(p.nutriscore_grade||"").toLowerCase().trim();
   const grade=/^[a-e]$/.test(raw)?raw:"";
   const nova=Number(p.nova_group);
   const ingredients=String(p.ingredients_text_es||p.ingredients_text||"");
-  const tags=Array.isArray(p.additives_tags)?p.additives_tags:[];
-  const codes=new Set(tags.map(t=>String(t).toLowerCase().replace(/^en:/,"").replace(/\s/g,"")).filter(t=>/^e\d{3,4}[a-z]?(?:[-()][a-z0-9()-]+)?$/.test(t)));
-  for(const m of ingredients.matchAll(/\bE[\s-]?(\d{3,4}[a-z]?)\b/gi)) codes.add("e"+m[1].toLowerCase());
-  const additives=[...codes].slice(0,100).map(additiveInfo);
-  const sweetener=additives.some(a=>a.role==="Edulcorante")||/\b(?:edulcorantes?|aspartam[oe]|acesulfam[oe](?:\s*k)?|sucralos[ae]|sacarin[ae]|ciclamat[oe]s?|neotam[oe]|advantam[oe]|xilitol|eritritol|maltitol|glucosidos? de esteviol|sorbitol|manitol)\b/.test(normalize(ingredients));
+  const additives=detectarAditivos(ingredients,p.additives_tags);
+  const sweetener=additives.some(esEdulcorante)||/\bedulcorantes?\s*[:(]/i.test(ingredients);
   const tagsAllergens=Array.isArray(p.allergens_tags)?p.allergens_tags:[];
   const allergenNames=[...new Set(tagsAllergens.map(t=>String(t).toLowerCase().replace(/^en:/,"")).map(t=>ALLERGEN_NAMES[t]||t).filter(Boolean))].slice(0,30);
   const allergensDetected=allergenNames.length?allergenNames.join(", "):String(p.allergens||"").trim();
@@ -68,17 +112,19 @@ function renderQuality(host,d){
   const main=grade?'<div class="qualityMain"><div class="gradeScale" role="img" aria-label="Nutri-Score '+gradeLetter+' de A a E">'+parts+'</div><strong class="gradeText">'+gradeLetter+' · '+GRADE[grade]+'</strong><p class="qualityNote">Compara productos de la misma categoría.</p></div>':
     '<div class="qualityUnavailable">'+(d.gradeStatus==="not-applicable"?"Nutri-Score no aplicable a este producto.":"Información insuficiente para valorar")+'</div>';
   const nova=d.nova&&NOVA[d.nova]?'<div class="qualityFact"><span>Procesamiento · NOVA '+d.nova+'</span><strong>'+NOVA[d.nova]+'</strong></div>':'';
-  const sweet=d.sweetener?'<div class="qualityFact"><span>Edulcorantes</span><strong>Detectados en los datos de ingredientes</strong></div>':'';
-  const list=Array.isArray(d.additives)?d.additives:[];
+  // Reenriquece los códigos guardados con el catálogo nuevo, sin nueva petición.
+  const list=detectarAditivos(d.ingredients||"",Array.isArray(d.additives)?d.additives.map(a=>a.code):[]);
+  const sweetNames=list.filter(esEdulcorante).map(a=>a.name||a.code.toUpperCase());
+  const sweet=d.sweetener||sweetNames.length?'<div class="qualityFact"><span>Edulcorantes detectados</span><strong>'+esc(sweetNames.length?sweetNames.join(", "):"Indicados en los ingredientes")+'</strong></div>':'';
   const count=Number.isInteger(d.additiveCount)&&d.additiveCount>=0?Math.max(d.additiveCount,list.length):list.length||null;
-  const additives=count!==null?'<div class="qualityFact"><span>Aditivos registrados</span><strong>'+count+'</strong></div>':'';
+  const additives=count!==null?'<div class="qualityFact"><span>Aditivos identificados</span><strong>'+count+'</strong></div>':'';
   const allergens=d.allergensDetected?'<div class="qualityFact qualityAllergens"><span>Alérgenos declarados en la base de datos</span><strong>'+esc(d.allergensDetected)+'</strong><small>Verifica siempre el envase.</small></div>':'';
   q.innerHTML=heading+main+(nova||sweet||additives||allergens?'<div class="qualityFacts">'+nova+sweet+additives+allergens+'</div>':'');
   const more=document.createElement("details");more.className="qualityMore";
   const metrics=[["Azúcares","sugars","g"],["Sal","salt","g"],["Grasas saturadas","sat","g"],["Proteínas","protein","g"],["Fibra","fiber","g"],["Energía","energy","kcal"]].filter(([,k])=>d[k]!=null&&d[k]!==""&&Number.isFinite(Number(d[k]))&&Number(d[k])>=0);
   const metricHtml=metrics.length?'<p class="qualityNote"><b>Por 100 g / 100 ml, según la ficha:</b></p><div class="qualityMetrics">'+metrics.map(([l,k,u])=>'<div><span>'+l+'</span><b>'+fmt(d[k])+' '+u+'</b></div>').join("")+'</div>':'';
-  const addHtml=list.length?'<p><b>Aditivos identificados:</b></p><ul class="qualityAdditivos">'+list.map(a=>'<li><b>'+esc(a.code.toUpperCase().replace(/^E/,"E "))+'</b>'+(a.name?' · '+esc(a.name):'')+'<small>'+esc(a.role||"Función no disponible")+'</small></li>').join("")+'</ul>':'';
-  more.innerHTML='<summary>Entender la valoración'+(list.length?' e ingredientes':'')+'</summary><p>El Nutri-Score resume la composición nutricional, considerando componentes como azúcares, sal, grasas saturadas, energía, fibra y proteínas según el tipo de alimento. No es una valoración médica ni una lista de alimentos buenos o malos.</p>'+metricHtml+(nova?'<p>NOVA describe el procesamiento y se muestra por separado; no modifica la nota Nutri-Score.</p>':'')+addHtml+(list.length||sweet?'<p>La presencia de aditivos o edulcorantes no equivale por sí sola a un riesgo. Comprueba los ingredientes y alérgenos en el envase.</p>':'')+'<p class="qualityNote">Fuente: Open Food Facts'+(d.scoreVersion?' · versión '+esc(d.scoreVersion):'')+'. Información orientativa de la base de datos; puede ser incompleta.</p>';
+  const addHtml=list.length?'<p><b>Aditivos identificados:</b></p><ul class="qualityAdditivos">'+list.map(a=>'<li><b>'+esc(a.code.toUpperCase().replace(/^E/,"E "))+'</b>'+(a.name?' · '+esc(a.name):'')+'<small>'+esc(a.role||"Función no documentada en el catálogo")+'</small></li>').join("")+'</ul>':'';
+  more.innerHTML='<summary>Entender la valoración'+(list.length?' e ingredientes':'')+'</summary><p>El Nutri-Score resume la composición nutricional, considerando componentes como azúcares, sal, grasas saturadas, energía, fibra y proteínas según el tipo de alimento. No es una valoración médica ni una lista de alimentos buenos o malos.</p>'+metricHtml+(nova?'<p>NOVA describe el procesamiento y se muestra por separado; no modifica la nota Nutri-Score.</p>':'')+addHtml+(list.length||sweet?'<p>La presencia de aditivos o edulcorantes no equivale por sí sola a un riesgo. Comprueba los ingredientes y alérgenos en el envase.</p>':'')+'<p class="qualityNote">Fuente: Open Food Facts (ficha y taxonomía de aditivos)'+(d.scoreVersion?' · versión '+esc(d.scoreVersion):'')+'. Información orientativa de la base de datos; puede ser incompleta. Las funciones indicadas son categorías técnicas, no una valoración de riesgo o autorización de uso.</p>';
   q.appendChild(more);
   host.appendChild(q);
 }
@@ -127,22 +173,26 @@ window.scannerNutri={remember(c,p,qualityRequested=false){
     d.qualitySchema=0;
   }
   cache(c,d);
-},reset};
+},reset,detectarAditivos,aditivoInfo:additiveInfo,resumenVoz(c){
+  const d=read(String(c));
+  return d&&d.qualitySchema===QUAL_SCHEMA&&Date.now()-d.cachedAt<86400000*7?{listo:true,texto:fraseCalidad(d)}:{listo:false,texto:""};
+}};
 async function load(force=false){
  const c=code();if(!c||(!force&&last===c))return;
  last=c;const seq=++requestSeq,h=host();if(!h)return;
  const old=read(c);
- if(!force&&old&&old.qualitySchema===QUAL_SCHEMA&&Date.now()-old.cachedAt<86400000*7){render(h,old);history();return}
+ if(!force&&old&&old.qualitySchema===QUAL_SCHEMA&&Date.now()-old.cachedAt<86400000*7){render(h,old);history();avisarCalidad(c,old);return}
  message(h,"Consultando información nutricional…",false,force);
  try{
   const d=await fetchData(c);
   if(seq!==requestSeq||c!==code())return;
-  cache(c,d);render(h,d,!!h.querySelector("details")?.open);history();
+  cache(c,d);render(h,d,!!h.querySelector("details")?.open);history();avisarCalidad(c,d);
  }catch(e){
   if(seq!==requestSeq||c!==code())return;
   const open=!!h.querySelector("details")?.open;
   if(old){render(h,old,open);h.querySelector('.nwarn').prepend('Copia guardada sin actualizar. ')}
   else message(h,e.name==="AbortError"?"La consulta ha tardado demasiado.":e.message,true,open);
+  avisarCalidad(c,null);
  }
 }
 window.addEventListener("lqdd:producto-actualizado",()=>load());
