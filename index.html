@@ -2189,6 +2189,20 @@ if(verIngredientesBtn){
     return "";
   }
 
+  // Direcciones impresas (no se confunden con el origen de fabricación).
+  const PATRON_CALLE_L=/(?:^|[\s,;])(?:c\s*\/\s*|c\.\s+|calle\s+|avenida\s+|avda\.?\s+|av\.\s+|paseo\s+|plaza\s+|carretera\s+|pol[ií]gono\s+|pol\.\s*ind\.?\s*|urbanizaci[oó]n\s+|address\s*:\s*|street\s+|road\s+|rue\s+|via\s+|rua\s+)[^\n;]+|\b[\p{L}][\p{L} .'-]{1,60}(?:straße|strasse|str\.|street|road|avenue)\s+\d+[\p{L}\d ]*/iu;
+  function direccionImpresoL(texto){
+    const lines=limpiarOCR(texto).split("\n").map(x=>x.trim()).filter(Boolean);
+    const i=lines.findIndex(l=>PATRON_CALLE_L.test(l)&&!/^\s*(?:ingredientes?|composici[oó]n|advertencias?)\s*:/i.test(l));
+    if(i<0)return {};
+    const calle=lines[i].match(PATRON_CALLE_L)[0].trim().replace(/^[,;]\s*/,"");
+    if(!/\p{L}{3,}/u.test(calle))return {};
+    const siguiente=lines[i+1]||"";
+    const zona=/^\s*(?:[A-Z]{1,2}[- ]?)?\d{4,5}\s+\p{L}{2,}/u.test(siguiente)?siguiente:"";
+    const textoDir=[calle,zona].filter(Boolean).join(" · ");
+    const cp=textoDir.match(/\b(\d{4,5})\s+([\p{L}][\p{L} .'-]{1,60})/u);
+    return {direccion:textoDir,codigoPostal:cp?.[1]||"",ciudad:cp?.[2]?.trim()||"",pais:detectarPaisL(textoDir)||""};
+  }
   function extraerEtiquetaL(text){
     const raw=limpiarOCR(text);
     const n=normL(raw);
@@ -2226,7 +2240,7 @@ if(verIngredientesBtn){
     r.acondicionadoPor=lineaDespues(raw,/(?:acondicionad[oa]\s+por|conditioned by)\s*:?\s*(.*)$/i);
     r.origen=lineaDespues(raw,/(?:pa[ií]s de origen|country of origin|product of)\s*:?\s*(.*)$/i);
 
-    const ingMatch=raw.match(/(?:ingredientes?|ingredlentes?|ingredlente|ingredients?|ingr[eé]dients?|ingrédients?|ingredienti|zutaten)\s*(?:[:\-–—]\s*)?([\s\S]*?)(?=\n\s*(?:al[eé]rgenos|alergeno|allergens|allerg[eè]nes|may contain|puede contener|puede contener trazas|conservaci[oó]n|conservar|nutrition|informaci[oó]n nutricional|valores nutricionales|energy|energ[ií]a)\b|$)/i);
+    const ingMatch=raw.match(/(?:ingredientes?|ingredlentes?|ingredlente|ingredients?|ingr[eé]dients?|ingrédients?|ingredienti|zutaten)\s*(?:[:\-–—]\s*)?([\s\S]*?)(?=\n\s*(?:al[eé]rgenos|alergeno|allergens|allerg[eè]nes|may contain|puede contener|puede contener trazas|conservaci[oó]n|conservar|nutrition|informaci[oó]n nutricional|valores nutricionales|energy|energ[ií]a|fabricad[oa]|envasad[oa]|distribuid[oa]|importad[oa]|direcci[oó]n|calle|avenida|pa[ií]s de origen|lote|caducidad|consumir|advertencias?|modo de empleo)\b|$)/i);
     if(ingMatch) r.ingredientes=ingMatch[1].replace(/\s+/g," ").trim();
 
     if(!r.ingredientes){
@@ -2240,6 +2254,8 @@ if(verIngredientesBtn){
     // Dirección: solo se interpreta como dirección, nunca como prueba de fabricación.
     const addr=/((?:c\/|c\.|calle|avenida|av\.|paseo|pasaje|pje\.|callejón|plaza|camino|carretera|finca|domicilio|parque|parque empresarial|parque industrial|polígono|poligono|pol\.\s*ind\.|urbanización|urbanizacion|urb\.|barrio|paraje|partida|km\.?\s*\d|address|street|road|avenue|highway)\s+[^\n]+)/i.exec(raw);
     if(addr) r.direccion=addr[1].trim().replace(/\bs\/?n\b\.?/i,"s/n");
+    const dirImpreso=direccionImpresoL(raw);
+    if(dirImpreso.direccion)r.direccion=dirImpreso.direccion;
 
     // Línea explícita de país (ej. "País: España" o "Country: Spain"), aparte de "país de origen".
     if(!r.pais){
@@ -2302,7 +2318,7 @@ if(verIngredientesBtn){
     // (Granada)" o "18300 Loja – Granada", con guion largo).
     // Si el código empieza por 01-52, es formato español: la provincia se saca
     // directamente de la tabla oficial (PROV), no de lo que haya escrito la OCR.
-    const cp=/\b(\d{5})\b([^\n]*)/i.exec(raw);
+    const cp=/\b(\d{5})\b([^\n]*)/i.exec(r.direccion||"") || ((r.fabricante||r.distribuidoPor||r.importadoPor||r.envasadoPor)&&/(?:^|\n)\s*(\d{5})\s+([\p{L}][\p{L} .(),-]{2,80})/u.exec(raw));
     if(cp){
       r.codigoPostal=cp[1];
       let resto=String(cp[2]||"").trim();
@@ -2332,7 +2348,7 @@ if(verIngredientesBtn){
       if(ciudadCP) r.ciudad=ciudadCP;
 
       const prefijo=cp[1].slice(0,2);
-      if(typeof PROV!=="undefined" && PROV[prefijo]){
+      if(typeof PROV!=="undefined" && PROV[prefijo] && (!dirImpreso.pais||dirImpreso.pais==="España") && !marcaAlemania){
         r.provincia=PROV[prefijo];
         r.pais="España";
       }else{
@@ -2407,6 +2423,10 @@ if(verIngredientesBtn){
       r.provincia="";
     }
 
+    if(dirImpreso.pais)r.pais=dirImpreso.pais;
+    // Otros datos explícitos útiles. Nunca inventar valores que no estén impresos.
+    r.conservacion=lineaDespues(raw,/(?:conservaci[oó]n|conservar)\s*:?\s*(.*)$/i);
+    r.uso=lineaDespues(raw,/(?:modo de empleo|instrucciones de uso)\s*:?\s*(.*)$/i);
     // Limpieza final: quita restos de OCR sueltos al final de cada campo de texto
     // libre (una coma o una barra que se queda colgando al final de la línea).
     const limpiarCola=s=>String(s||"").replace(/[\s,|·•;:\-–—]+$/,"").trim();
@@ -2473,7 +2493,11 @@ if(verIngredientesBtn){
     const confirmado=limpiarOCR(texto);
     const r=extraerEtiquetaL(confirmado);
     // Las pistas geográficas inferidas no se presentan a partir de OCR parcial.
-    for(const k of ["ciudad","provincia","pais","codigoPostal","mapaMundial","direccion"])r[k]="";
+    for(const k of ["ciudad","provincia","pais","codigoPostal","mapaMundial"])r[k]="";
+    const dir=direccionImpresoL(confirmado);
+    // La calle y el código impresos se conservan incluso en una lectura parcial.
+    // Si hay dudas, se muestran como pendientes de comprobar, nunca se guardan.
+    Object.assign(r, {direccion:dir.direccion||"",codigoPostal:dir.codigoPostal||"",ciudad:dir.ciudad||"",pais:dir.pais||""});
     return {...r,textoReconocido:confirmado};
   }
   function tipoEtiquetaL(texto,tipoFicha){
@@ -2487,17 +2511,15 @@ if(verIngredientesBtn){
     detenerVozLQDD();
     const filas=[];
     const tipo=tipoEtiquetaL(r.textoReconocido||r.raw,actual?.info?.tipoProducto);
-    filas.push("<div><b>Tipo de producto:</b> "+escL(etiquetaTipoProducto(tipo))+"</div>");
+
     if(parcial){
-      filas.push("<div role='status' style='background:#fff3d4;border:1px solid #e8c256;border-radius:10px;padding:10px;margin-bottom:10px'><b>Lectura parcial"+(revisado?" revisada":"")+"</b><div style='font-size:.86rem;margin-top:4px'>Datos detectados, no verificados. Comprueba los datos con el envase. No se modificarán los datos guardados ni la valoración nutricional.</div></div>");
+      filas.push("<div role='status' style='background:#fff3d4;border:1px solid #e8c256;border-radius:10px;padding:10px;margin-bottom:10px'><b>Lectura parcial"+(revisado?" revisada":"")+"</b><div style='font-size:.86rem;margin-top:4px'>Comprueba los datos con el envase. No se han guardado.</div></div>");
     }
     const aditivosFoto=window.scannerNutri?.detectarAditivos?.(r.textoReconocido||r.ingredientes||"")||
       codigosAditivosEtiquetaL(r.textoReconocido).map(code=>({code,name:"",role:""}));
-    if(tipo==="alimento"&&aditivosFoto.length){
-      const lista=aditivosFoto.map(a=>"<div style='margin:5px 0'><b>"+escL(a.code.toUpperCase().replace(/^E-?/,"E "))+"</b>"+(a.name?" · "+escL(a.name):"")+(a.role?"<small style='display:block'>"+escL(a.role)+"</small>":"")+"</div>").join("");
-      filas.push("<details style='margin:8px 0;background:#f1f5f9;border-radius:9px;padding:10px'><summary style='font-weight:750'>Posibles aditivos de la fotografía ("+aditivosFoto.length+")</summary>"+lista+"<small>Comprueba los códigos y los nombres en el envase. No se modifica la valoración nutricional.</small></details>");
-    }
     const add=(label,val,icon)=>{if(val)filas.push("<div style='margin:5px 0'>"+icon+" <b>"+label+":</b> "+escL(val)+"</div>");};
+    const antesDatos=filas.length;
+    add("Origen declarado",r.origen,"🌍");
     add("Fabricado en",r.fabricadoEn,"🏭");
     add("Fabricante",r.fabricante,"🏢");
     add("Envasado en",r.envasadoEn,"📦");
@@ -2507,12 +2529,22 @@ if(verIngredientesBtn){
     add("Distribuido por",r.distribuidoPor,"🚛");
     add("Etiquetado por",r.etiquetadoPor,"🏷️");
     add("Acondicionado por",r.acondicionadoPor,"🔧");
-    add("Origen declarado",r.origen,"🌍");
     add("Dirección",r.direccion,"📍");
+    add("Código postal",r.codigoPostal,"📮");
     add("Ciudad",r.ciudad,"🏙️");
     add("Provincia",r.provincia,"🗺️");
     add("País detectado",r.pais,"🌐");
-    if(r.alergenos&&!r.ingredientes)add("Alérgenos",r.alergenos,"⚠️");
+    add("Ingredientes / composición",r.ingredientes,"🧪");
+    add("Alérgenos declarados",r.alergenos,"⚠️");
+    add("Conservación",r.conservacion,"");
+    add("Modo de empleo",r.uso,"");
+    if(filas.length===antesDatos)filas.push("<p>No se han identificado datos claros de procedencia, dirección o composición. Puedes revisar el texto si lo necesitas.</p>");
+    if(tipo!=="desconocido")add("Tipo",etiquetaTipoProducto(tipo),"");
+    if(tipo==="alimento"&&aditivosFoto.length){
+      const lista=aditivosFoto.map(a=>"<div style='margin:5px 0'><b>"+escL(a.code.toUpperCase().replace(/^E-?/,"E "))+"</b>"+(a.name?" · "+escL(a.name):"")+(a.role?"<small style='display:block'>"+escL(a.role)+"</small>":"")+"</div>").join("");
+      filas.push("<details style='margin:8px 0;background:#f1f5f9;border-radius:9px;padding:10px'><summary style='font-weight:750'>Posibles aditivos de la fotografía ("+aditivosFoto.length+")</summary>"+lista+"<small>Comprueba los códigos y los nombres en el envase. No se modifica la valoración nutricional.</small></details>");
+    }
+
     if(tipo==="alimento"&&r.nutricion){
       const nf=[];
       const na=(k,l)=>{if(r.nutricion[k])nf.push("<div style='margin:3px 0'><b>"+l+":</b> "+escL(r.nutricion[k])+"</div>");};
@@ -2541,18 +2573,19 @@ if(verIngredientesBtn){
     vozAdd("Según el mapa mundial",r.mapaMundial);
     vozAdd("Ingredientes",r.ingredientes);
     vozAdd("Alérgenos",r.alergenos);
-    if(!vozEtiqueta.length)vozAdd("Texto reconocido",r.textoReconocido);
+    vozAdd("Conservación",r.conservacion);
+    vozAdd("Modo de empleo",r.uso);
 
     // Lectura manual directa: en Android/Chrome el toque del usuario desbloquea
     // speechSynthesis incluso cuando la lectura automática después del OCR está bloqueada.
     const cajaVoz=E("lqddTextoEtiqueta");
-    if(cajaVoz && vozEtiqueta.length){
+    if(cajaVoz && vozEtiqueta.length && !parcial){
       const b=document.createElement("button");
       b.id="lqddLeerEtiquetaBtn";
       b.type="button";
       b.textContent="Escuchar etiqueta";
       b.style.cssText="display:block;width:100%;margin:14px 0 4px;padding:14px 10px;border:0;border-radius:12px;background:#b5121b;color:#ffd400;font-size:1rem;font-weight:900;cursor:pointer;";
-      const textoCompleto=(parcial?"Lectura parcial, no verificada. ":"")+(r.textoReconocido||vozEtiqueta.join(". "));
+      const textoCompleto=vozEtiqueta.join(". ");
       b.setAttribute("aria-pressed","false");
       b.onclick=()=>{
         if(vozEtiquetaEnCurso){detenerVozLQDD();return}
@@ -2570,11 +2603,11 @@ if(verIngredientesBtn){
     const review=document.createElement("section");
     review.className="review";
     review.innerHTML=parcial
-      ? '<details><summary>Ver y corregir el texto reconocido</summary><p style="font-size:.85rem;margin-top:8px">Edita lo que necesites o borra las líneas ilegibles. Puedes revisar solo una parte.</p><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Aplicar texto revisado</button></details><div role="status"></div>'
-      : '<p>Revisa el texto antes de guardarlo. Comprueba los alérgenos en el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
+      ? '<details><summary>Ver y corregir el texto reconocido</summary><p style="font-size:.85rem;margin-top:8px">Corrige el texto si es necesario.</p><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Aplicar texto revisado</button></details><div role="status"></div>'
+      : '<p>Comprueba los datos con el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
     const input=review.querySelector("textarea"),aviso=review.querySelector('[role="status"]');
     input.value=r.textoReconocido||"";
-    if(parcial||!hayDatoEtiquetaL(r))review.querySelector("details").open=true;
+    // El texto OCR sin filtrar queda cerrado; el resultado útil es lo primero.
     review.querySelector(".parse").onclick=()=>{
       if(secuenciaEtiqueta!==lqddMostrarSeq)return;
       const texto=limpiarOCR(input.value);
@@ -2622,33 +2655,11 @@ if(verIngredientesBtn){
         }
       };
     }else if(!parcial)aviso.textContent="Lectura sin vincular. Escanea primero el código para guardar la etiqueta con su producto.";
-    else{
-      const acciones=document.createElement("div");
-      acciones.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:8px";
-      const repetir=document.createElement("button");
-      repetir.type="button";repetir.textContent="Fotografiar otra zona";
-      repetir.onclick=async()=>{if(activo)await parar();abrirCamaraEtiqueta(true)};
-      const externa=document.createElement("button");
-      externa.type="button";externa.textContent="Usar cámara del teléfono";
-      externa.onclick=async()=>{if(activo)await parar();E("lqddFotoEtiqueta").click()};
-      acciones.append(repetir,externa);
-      review.appendChild(acciones);
-    }
     E("lqddTextoEtiqueta").appendChild(review);
     const ib=E("lqddIngredientesEtiqueta"), bx=E("lqddIngredientesBox");
-    ib.style.display=r.ingredientes?"block":"none";
-    bx.style.display="none"; bx.innerHTML="";
-    ib.textContent=tipo==="alimento"?"Ver ingredientes y alérgenos":"Ver composición";
-    ib.onclick=function(ev){
-      if(ev){ev.preventDefault();ev.stopPropagation();}
-      const scrollAntes=window.scrollY;
-      if(bx.style.display!=="none"){bx.style.display="none";ib.textContent="Ver ingredientes y alérgenos";return;}
-      let h="<b>🧪 Composición:</b> "+(tipo==="alimento"?resaltarAlergenosL(escL(r.ingredientes)):escL(r.ingredientes));
-      if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
-      bx.innerHTML=h;bx.style.display="block";ib.textContent="Ocultar ingredientes";
-      requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
-      if(!parcial&&typeof hablar==="function") hablar("Los ingredientes son: "+r.ingredientes+(r.alergenos?". Alérgenos: "+r.alergenos:""),{etiqueta:true});
-    };
+    // La composición ya se muestra en la ficha; evita duplicar controles.
+    ib.style.display="none";bx.style.display="none";bx.innerHTML="";
+
   }
 
   // Mantiene el detalle de letra pequeña, sin desbordar la memoria del móvil.
@@ -2784,7 +2795,7 @@ if(verIngredientesBtn){
     }
   }
   // No confundir algunas palabras aisladas o una cifra con una etiqueta legible.
-  const CLAVE_OCR=/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|saturadas|energ(?:[ií]a|[eé]tico)|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional(?:es)?|contiene|leche|conservaci[oó]n|sal|fibra|kcal|ingredients|nutrition|protein|sugar|fat|made in|zutaten|nährwerte|ingrédients)\b/gi;
+  const CLAVE_OCR=/\b(?:ingredientes?|al[eé]rgenos|composici[oó]n|prote[ií]nas|hidratos|az[uú]cares|grasas|saturadas|energ(?:[ií]a|[eé]tico)|fabricad[oa]|envasad[oa]|origen|distribuido|importado|elaborado|nutricional(?:es)?|contiene|leche|conservaci[oó]n|sal|fibra|kcal|calle|avenida|carretera|direcci[oó]n|address|street|modo de empleo|ingredients|nutrition|protein|sugar|fat|made in|zutaten|nährwerte|ingrédients)\b/gi;
   const CLAVE_NUT=/\b(?:prote[ií]nas|hidratos|az[uú]cares|grasas|saturadas|energ(?:[ií]a|[eé]tico)|sal|fibra|protein|sugar|fat)\b/i;
   const VALOR_OCR=/\b\d{1,4}(?:[.,]\d{1,3})?\s*(?:kcal|kj|g|mg|ml|kg)\b/gi;
   function evaluarLectura(lectura){
@@ -2811,7 +2822,8 @@ if(verIngredientesBtn){
       const cabeceraOrigen=/\b(?:fabricad[oa]|envasad[oa]|elaborad[oa]|distribuid[oa]|importad[oa]) (?:en|por)\s*:?$/i;
       const origenSeparado=(cabeceraOrigen.test(linea)&&siguiente.match(/\p{L}{4,}/u))||(cabeceraOrigen.test(anterior)&&tokens.some(plausible));
       const redactada=tokens.filter(plausible).length>=2&&tokens.filter(x=>x.length<=2).length<=tokens.length*.5;
-      const valida=filaNut||filaPartida||tituloNut||origen||origenSeparado||redactada;
+      const direccion=PATRON_CALLE_L.test(linea)&&tokens.some(plausible);
+      const valida=filaNut||filaPartida||tituloNut||origen||origenSeparado||redactada||direccion;
       if(filaNut||filaPartida)pares++;
       const carga=linea.replace(/\s/g,"").length;
       if(valida){buenas++;letrasBuenas+=carga}
@@ -2824,12 +2836,13 @@ if(verIngredientesBtn){
     const fiable=confianza>=68&&texto.length>=10&&limpio&&ruido<=.60&&(
       (pares>0&&claves.length>0)||
       (claves.length>0&&largas.length>=2&&ruido<=.55)||
-      (confianza>=80&&largas.length>=3&&ruido<=.4)
+      (confianza>=80&&largas.length>=2&&ruido<=.4&&!!direccionImpresoL(texto).direccion)
     );
     // Una lectura parcial no puede activar nutrición, voz ni guardado.
     const parcial=!fiable&&confianza>=25&&(
       buenas>0&&calidad>=.32&&(pares>0||claves.length>0||confianza>=55&&largas.length>=3)
       ||codigosAditivosEtiquetaL(texto).length>=2
+      ||!!direccionImpresoL(texto).direccion
       ||(confianza>=35&&largas.length>=2&&ruido<=.65&&texto.replace(/\s/g,"").length>=10)
     );
     const puntuacion=confianza+Math.min(30,buenas*6)+Math.min(18,largas.length*2)+Math.min(16,pares*4)+calidad*20-malas*7-ruido*15;
@@ -2848,13 +2861,7 @@ if(verIngredientesBtn){
   function pedirNuevaFoto(mensaje){
     const box=E("lqddTextoEtiqueta");
     const texto=document.createElement("p");texto.textContent=mensaje;
-    const repetir=document.createElement("button");
-    repetir.type="button";repetir.textContent="Repetir foto";
-    repetir.onclick=()=>E("lqddBtnEtiqueta").click();
-    const externa=document.createElement("button");
-    externa.type="button";externa.textContent="Usar cámara del teléfono";
-    externa.onclick=async()=>{if(activo)await parar();E("lqddFotoEtiqueta").click()};
-    box.replaceChildren(texto,repetir,externa);
+    box.replaceChildren(texto);
   }
   async function reconocerZona(worker,canvas,pct,onCandidate=()=>{}){
     const inicio=Date.now(),ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -2869,17 +2876,17 @@ if(verIngredientesBtn){
     // El primer intento conserva todo el detalle y el color original.
     const primera=await pasada(6);
     if(primera.suficiente)return primera;
-    pct.textContent="Mejorando el contraste de la letra pequeña…";
-    const pixels=ctx.getImageData(0,0,w,h);
-    contrasteLocal(pixels.data,w,h);
-    ctx.putImageData(pixels,0,0);
-    // Modo de texto disperso: tolera columnas, saltos y letras aisladas del envase.
+    // Antes de modificar contraste, intenta otra segmentación sobre la foto
+    // original: así se conserva el detalle fino, incluso con varias columnas.
+    pct.textContent="Buscando los bloques de texto de la etiqueta…";
     await pasada(11,true);
     if(mejor.suficiente)return mejor;
-    // Un último intento solo si los anteriores fueron rápidos. PSM 4 permite
-    // reconocer columnas y líneas con distinta altura (tablas nutricionales).
+    // Contraste adaptativo solo como alternativa final, si hay tiempo.
     if(Date.now()-inicio<14000){
-      pct.textContent="Comprobando líneas y columnas de texto…";
+      pct.textContent="Mejorando la letra pequeña y comprobando columnas…";
+      const pixels=ctx.getImageData(0,0,w,h);
+      contrasteLocal(pixels.data,w,h);
+      ctx.putImageData(pixels,0,0);
       await pasada(4);
     }
     return mejor;
@@ -2955,7 +2962,7 @@ if(verIngredientesBtn){
       }else if(parcial){
         await revisarLecturaParcial(lectura);
       }else{
-        pedirNuevaFoto("No se ha podido distinguir el texto. Acerca el móvil y fotografía solo la zona de ingredientes o la tabla nutricional, evitando reflejos. No se han guardado datos.");
+        pedirNuevaFoto("No se ha podido distinguir el texto. Acerca el móvil y fotografía solo la zona de ingredientes o la tabla nutricional, evitando reflejos. No se han guardado datos. Pulsa Leer etiqueta para repetir.");
       }
       barra.style.width="100%";pct.textContent=fiable?"Lectura terminada":parcial?"Revisa el texto":"Repite la foto";res.style.display="block";
     }catch(e){
@@ -2964,7 +2971,7 @@ if(verIngredientesBtn){
       reiniciarOCR();
       if(seq!==lqddMostrarSeq)return;
       pct.textContent="No se pudo completar";
-      pedirNuevaFoto("El lector no ha podido terminar. Comprueba la conexión y vuelve a intentarlo.");
+      pedirNuevaFoto("El lector no ha podido terminar. Comprueba la conexión y pulsa Leer etiqueta para repetir.");
       E("lqddIngredientesEtiqueta").style.display="none";
       E("lqddIngredientesBox").style.display="none";
       res.style.display="block";
