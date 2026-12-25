@@ -152,6 +152,7 @@ function read(c){
 }
 function history(){
   document.querySelectorAll('#hist .item').forEach(item=>{
+    if(window.LQDD_tipoProducto?.(item.dataset.code)!=="alimento")return;
     const d=read(item.dataset.code),panel=item.querySelector('.historyBody');
     if(!d||!panel)return;
     let h=panel.querySelector(".quality-history");
@@ -179,6 +180,7 @@ window.scannerNutri={remember(c,p,qualityRequested=false){
 }};
 async function load(force=false){
  const c=code();if(!c||(!force&&last===c))return;
+ if(window.LQDD_tipoProducto?.(c)!=="alimento"){reset();return;}
  last=c;const seq=++requestSeq,h=host();if(!h)return;
  const old=read(c);
  if(!force&&old&&old.qualitySchema===QUAL_SCHEMA&&Date.now()-old.cachedAt<86400000*7){render(h,old);history();avisarCalidad(c,old);return}

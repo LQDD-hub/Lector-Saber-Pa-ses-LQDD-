@@ -1,5 +1,5 @@
-const CACHE="lqdd-scanner-v30";
-const FILES=["./","./index.html","./manifest.json","./aditivos.js?v=1","./nutrition.js?v=23","./icon-192.png","./icon-512.png"];
+const CACHE="lqdd-scanner-v31";
+const FILES=["./","./index.html","./manifest.json","./aditivos.js?v=1","./nutrition.js?v=24","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(FILES.map(url=>new Request(new URL(url,self.registration.scope),{cache:"reload"})));

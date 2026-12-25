@@ -370,7 +370,7 @@ function pintarHist(){
           add("País detectado",r.pais,"🌐");
           add("Ingredientes",r.ingredientes,"🧪");
           add("Alérgenos",r.alergenos,"⚠️");
-          if(r.nutricion){
+          if(x.snapshot?.info?.tipoProducto==="alimento"&&r.nutricion){
             const keys={energiaKcal:'Energía',proteinas:'Proteínas',grasas:'Grasas',saturadas:'Saturadas',hidratos:'Hidratos',azucares:'Azúcares',fibra:'Fibra',sal:'Sal'};
             for(const [k,v] of Object.entries(keys))add(v,r.nutricion[k],'');
           }
@@ -539,6 +539,7 @@ function hablarResultadoCompleto(info,codigo,paisPrefijo,frase,paisFab,tieneFabr
   if(tieneFabricacion&&paisFab){
     partes.push((info?.prod?.nivel==="confirmado"?"Fabricado en ":"País asociado: ")+paisFab);
   }else partes.push("Fabricación no confirmada");
+  if(info?.tipoProducto!=="alimento"){hablar(partes.join(". "));return;}
   const resumen=window.scannerNutri?.resumenVoz?.(codigo);
   if(resumen?.listo){
     if(resumen.texto)partes.push(resumen.texto);
@@ -1168,7 +1169,7 @@ function guardarProductoCache(codigo,info){
 }
 async function buscarProducto(codigo){
   const cached=cargarProductoCache(codigo);
-  if(cached) return cached;
+  if(cached?.tipoProducto) return cached;
 
   // Primero consultamos LQDD + OpenFoodFacts. Las otras bases sólo se usan si
   // realmente faltan datos, evitando esperar tres servidores en cada escaneo.
@@ -1185,7 +1186,8 @@ async function buscarProducto(codigo){
     }catch(e){return null;} finally{clearTimeout(t);}
   })();
   const [globalLQDD,off]=await Promise.all([globalPromise,offPromise]);
-  if(off)window.scannerNutri?.remember(codigo,off,true);
+  const alimento=off&&!!(off.product_name||off.product_name_es||off.food_groups||off.food_groups_tags?.length||Object.keys(off.nutriments||{}).length);
+  if(alimento)window.scannerNutri?.remember(codigo,off,true);
   let ps=off?[off]:[];
   const has=v=>v&&((Array.isArray(v)&&v.length)||(!Array.isArray(v)&&String(v).trim()));
 
@@ -1196,19 +1198,20 @@ async function buscarProducto(codigo){
   }
 
   // Fallback: sólo ahora consultamos las otras dos bases y el buscador interno.
-  if(!ps.length || !ps.some(p=>has(p.product_name)||has(p.product_name_es)||has(p.brands))){
+  if(!alimento){
     const fallbacks=["openbeautyfacts","openproductsfacts"];
     const extra=await Promise.all(fallbacks.map(async b=>{
       const ac=new AbortController(), t=setTimeout(()=>ac.abort(),4500);
       try{
         const url="https://world."+b+".org/api/v3/product/"+encodeURIComponent(codigo)+"?fields="+encodeURIComponent(campos);
         const r=await fetch(url,{signal:ac.signal});
-        if(!r.ok)return null; const d=await r.json(); return d&&d.product?d.product:null;
+        if(!r.ok)return null; const d=await r.json(); return d&&d.product?{...d.product,_tipoFuente:b==="openbeautyfacts"?"cosmetica":"otros"}:null;
       }catch(e){return null;} finally{clearTimeout(t);}
     }));
     ps=ps.concat(extra.filter(Boolean));
   }
 
+  const tipoProducto=alimento?"alimento":ps.some(p=>p._tipoFuente==="cosmetica"&&(has(p.product_name)||has(p.product_name_es)||has(p.brands)))?"cosmetica":ps.some(p=>p._tipoFuente==="otros"&&(has(p.product_name)||has(p.product_name_es)||has(p.brands)))?"otros":"desconocido";
   const score=p=>["product_name","brands","generic_name","quantity","categories","manufacturing_places",
     "manufacturing_places_tags","emb_codes","emb_codes_tags","origins","packaging_text","customer_service"]
     .reduce((n,k)=>n+(has(p[k])?1:0),0);
@@ -1265,7 +1268,7 @@ async function buscarProducto(codigo){
   if((p=deEmb(ep)))envasado={pais:p,fuente:"Código de establecimiento/envasador",nivel:"asociado",detalle:ep};
   else if(embInfo)envasado=embInfo;
   else if((p=deEmb(embTags)))envasado={pais:p,fuente:"Código de establecimiento/envasador",nivel:"asociado",detalle:String(embTags)};
-  const info={nombre:nombre||(globalLQDD&&globalLQDD.nombre)||"",marca:marca||(globalLQDD&&globalLQDD.marca)||"",denominacion,cantidad:cantidad||(globalLQDD&&globalLQDD.cantidad)||"",categoria:categoria||(globalLQDD&&globalLQDD.categoria)||"",fab,ori,oriTags,emb,embTags,embOrig,packaging,customer,producer,ciudades,panels,prod,envasado,evidencias,fuentes:ps.length,ingredients:ingredients||(globalLQDD&&globalLQDD.ingredients)||"",alergenos:alergenos||(globalLQDD&&globalLQDD.alergenos)||""};
+  const info={tipoProducto,nombre:nombre||(globalLQDD&&globalLQDD.nombre)||"",marca:marca||(globalLQDD&&globalLQDD.marca)||"",denominacion,cantidad:cantidad||(globalLQDD&&globalLQDD.cantidad)||"",categoria:categoria||(globalLQDD&&globalLQDD.categoria)||"",fab,ori,oriTags,emb,embTags,embOrig,packaging,customer,producer,ciudades,panels,prod,envasado,evidencias,fuentes:ps.length,ingredients:ingredients||(globalLQDD&&globalLQDD.ingredients)||"",alergenos:alergenos||(globalLQDD&&globalLQDD.alergenos)||""};
   if(ps.length)guardarProductoCache(codigo,info);
   return info;
 }
@@ -1378,6 +1381,8 @@ async function mostrar(codigo){
   actual={codigo:codigoProducto,prefijo,info,gs1Raw}; window.LQDD_getCodigoActual=()=>actual&&actual.codigo; pintar();
 }
 window.LQDD_getMostrarSeq=()=>lqddMostrarSeq;
+window.LQDD_tipoProducto=(codigo)=>actual?.codigo===String(codigo)?actual.info?.tipoProducto||"desconocido":cargarHist().find(e=>String(e.codigo)===String(codigo))?.snapshot?.info?.tipoProducto||"desconocido";
+const etiquetaTipoProducto=t=>({alimento:"Alimento o bebida",cosmetica:"Cosmética e higiene",otros:"Producto no alimentario",desconocido:"Tipo de producto sin confirmar"})[t]||"Tipo de producto sin confirmar";
 
 
 // ---------- Datos GS1 2D: origen, procesamiento y localización ----------
@@ -1488,6 +1493,7 @@ function pintar(silencio, sinGuardar){
   if(info.marca) html+="🏷️ <b>Marca:</b> "+esc(info.marca)+"<br>";
   if(info.denominacion) html+="📄 <b>Denominación:</b> "+esc(info.denominacion)+"<br>";
   if(info.cantidad) html+="⚖️ <b>Cantidad:</b> "+esc(info.cantidad)+"<br>";
+  html+="<b>Tipo de producto:</b> "+esc(etiquetaTipoProducto(info.tipoProducto))+"<br>";
   if(info.categoria) html+="🗂️ <b>Categoría:</b> "+esc(info.categoria)+"<br>";
   if(info.ori) html+="🌍 <b>Origen declarado:</b> "+esc(info.ori)+"<br>";
   const fabricanteLimpio=limpiarFabricanteLQDD(info.fabricante);
@@ -1519,7 +1525,7 @@ function pintar(silencio, sinGuardar){
   const btnIng=$("verIngredientes"), boxIng=$("ingredientesBox");
   if(btnIng){
     btnIng.style.display=info.ingredients?"block":"none";
-    btnIng.textContent="Ver ingredientes y alérgenos";
+    btnIng.textContent=info.tipoProducto==="alimento"?"Ver ingredientes y alérgenos":"Ver composición";
   }
   if(boxIng){ boxIng.style.display="none"; boxIng.innerHTML=""; }
   if(vozActiva && !silencio && !sinGuardar){ if(paisPrefijo==="España") fanfarriaEspana(); if(paisPrefijo==="Marruecos") pitidoEmergencia(); }
@@ -1542,7 +1548,7 @@ function pintar(silencio, sinGuardar){
   // y al recuperar un producto desde el historial.
   try{
     window.dispatchEvent(new CustomEvent("lqdd:producto-actualizado",{
-      detail:{codigo:codigo, nombre:info.nombre||""}
+      detail:{codigo:codigo, nombre:info.nombre||"",tipoProducto:info.tipoProducto||"desconocido"}
     }));
   }catch(e){}
 }
@@ -1708,9 +1714,9 @@ if(verIngredientesBtn){
     if(abierto){
       box.style.display = "none";
       box.innerHTML = "";
-      btn.textContent = "Ver ingredientes y alérgenos";
+      btn.textContent = info.tipoProducto==="alimento"?"Ver ingredientes y alérgenos":"Ver composición";
     } else {
-      let html = "🧪 <b>Ingredientes:</b> " + resaltarAlergenos(esc(info.ingredients));
+      let html = "🧪 <b>Composición:</b> " + (info.tipoProducto==="alimento"?resaltarAlergenos(esc(info.ingredients)):esc(info.ingredients));
       if(info.alergenos) html += "<br>⚠️ <b>Alérgenos:</b> " + resaltarAlergenos(esc(info.alergenos));
       box.innerHTML = html;
       box.style.display = "block";
@@ -2470,15 +2476,24 @@ if(verIngredientesBtn){
     for(const k of ["ciudad","provincia","pais","codigoPostal","mapaMundial","direccion"])r[k]="";
     return {...r,textoReconocido:confirmado};
   }
+  function tipoEtiquetaL(texto,tipoFicha){
+    if(tipoFicha&&tipoFicha!=="desconocido")return tipoFicha;
+    const t=normL(String(texto||""));
+    if(/\b(?:uso externo|no ingerir|detergente|lejia|champu|gel de ducha|crema facial|inci|aqua\s*,|sodium laureth sulfate|mantener fuera del alcance de los ninos)\b/.test(t))return "otros";
+    if(/\b(?:informacion nutricional|valor energetico|nutrition facts|nutritional information)\b/.test(t)||(/\b(?:kcal|kj)\b/.test(t)&&/\b(?:proteinas|hidratos|grasas|azucares)\b/.test(t)))return "alimento";
+    return "desconocido";
+  }
   async function renderEtiquetaL(r,{parcial=false,revisado=false}={}){
     detenerVozLQDD();
     const filas=[];
+    const tipo=tipoEtiquetaL(r.textoReconocido||r.raw,actual?.info?.tipoProducto);
+    filas.push("<div><b>Tipo de producto:</b> "+escL(etiquetaTipoProducto(tipo))+"</div>");
     if(parcial){
       filas.push("<div role='status' style='background:#fff3d4;border:1px solid #e8c256;border-radius:10px;padding:10px;margin-bottom:10px'><b>Lectura parcial"+(revisado?" revisada":"")+"</b><div style='font-size:.86rem;margin-top:4px'>Datos detectados, no verificados. Comprueba los datos con el envase. No se modificarán los datos guardados ni la valoración nutricional.</div></div>");
     }
     const aditivosFoto=window.scannerNutri?.detectarAditivos?.(r.textoReconocido||r.ingredientes||"")||
       codigosAditivosEtiquetaL(r.textoReconocido).map(code=>({code,name:"",role:""}));
-    if(aditivosFoto.length){
+    if(tipo==="alimento"&&aditivosFoto.length){
       const lista=aditivosFoto.map(a=>"<div style='margin:5px 0'><b>"+escL(a.code.toUpperCase().replace(/^E-?/,"E "))+"</b>"+(a.name?" · "+escL(a.name):"")+(a.role?"<small style='display:block'>"+escL(a.role)+"</small>":"")+"</div>").join("");
       filas.push("<details style='margin:8px 0;background:#f1f5f9;border-radius:9px;padding:10px'><summary style='font-weight:750'>Posibles aditivos de la fotografía ("+aditivosFoto.length+")</summary>"+lista+"<small>Comprueba los códigos y los nombres en el envase. No se modifica la valoración nutricional.</small></details>");
     }
@@ -2498,7 +2513,7 @@ if(verIngredientesBtn){
     add("Provincia",r.provincia,"🗺️");
     add("País detectado",r.pais,"🌐");
     if(r.alergenos&&!r.ingredientes)add("Alérgenos",r.alergenos,"⚠️");
-    if(r.nutricion){
+    if(tipo==="alimento"&&r.nutricion){
       const nf=[];
       const na=(k,l)=>{if(r.nutricion[k])nf.push("<div style='margin:3px 0'><b>"+l+":</b> "+escL(r.nutricion[k])+"</div>");};
       na("energiaKcal","Energía");na("energiaKj","Energía en kJ");na("grasas","Grasas");na("saturadas","de las cuales saturadas");na("hidratos","Hidratos de carbono");na("azucares","de los cuales azúcares");na("proteinas","Proteínas");na("sal","Sal");na("fibra","Fibra");
@@ -2559,7 +2574,7 @@ if(verIngredientesBtn){
       : '<p>Revisa el texto antes de guardarlo. Comprueba los alérgenos en el envase.</p><details><summary>Ver y corregir el texto</summary><textarea aria-label="Texto de la etiqueta"></textarea><button type="button" class="parse">Actualizar lectura</button></details><div role="status"></div>';
     const input=review.querySelector("textarea"),aviso=review.querySelector('[role="status"]');
     input.value=r.textoReconocido||"";
-    if(parcial&&!hayDatoEtiquetaL(r)&&!codigosAditivosEtiquetaL(r.textoReconocido).length)review.querySelector("details").open=true;
+    if(parcial||!hayDatoEtiquetaL(r))review.querySelector("details").open=true;
     review.querySelector(".parse").onclick=()=>{
       if(secuenciaEtiqueta!==lqddMostrarSeq)return;
       const texto=limpiarOCR(input.value);
@@ -2583,7 +2598,7 @@ if(verIngredientesBtn){
         guardarBtn.disabled=true;input.disabled=true;review.querySelector(".parse").disabled=true;
         aviso.textContent="Guardando etiqueta…";
         try{
-          const etiqueta=limpiarEtiquetaAntesDeGuardarLQDD(r);
+          const etiqueta=limpiarEtiquetaAntesDeGuardarLQDD(tipo==="alimento"?r:{...r,nutricion:{}});
           await guardarEtiquetaCentralLQDD(codigoActual,etiqueta);
           guardarEtiquetaPorCodigo(codigoActual,etiqueta);
           const h=cargarHist(),entry=h.find(x=>normalizarCodigoProducto(x.codigo)===codigoActual);
@@ -2623,12 +2638,12 @@ if(verIngredientesBtn){
     const ib=E("lqddIngredientesEtiqueta"), bx=E("lqddIngredientesBox");
     ib.style.display=r.ingredientes?"block":"none";
     bx.style.display="none"; bx.innerHTML="";
-    ib.textContent="Ver ingredientes y alérgenos";
+    ib.textContent=tipo==="alimento"?"Ver ingredientes y alérgenos":"Ver composición";
     ib.onclick=function(ev){
       if(ev){ev.preventDefault();ev.stopPropagation();}
       const scrollAntes=window.scrollY;
       if(bx.style.display!=="none"){bx.style.display="none";ib.textContent="Ver ingredientes y alérgenos";return;}
-      let h="<b>🧪 Ingredientes:</b> "+resaltarAlergenosL(escL(r.ingredientes));
+      let h="<b>🧪 Composición:</b> "+(tipo==="alimento"?resaltarAlergenosL(escL(r.ingredientes)):escL(r.ingredientes));
       if(r.alergenos) h+="<br><br>⚠️ <b>Alérgenos:</b> "+resaltarAlergenosL(escL(r.alergenos));
       bx.innerHTML=h;bx.style.display="block";ib.textContent="Ocultar ingredientes";
       requestAnimationFrame(()=>window.scrollTo({top:scrollAntes,behavior:"instant"}));
@@ -2815,6 +2830,7 @@ if(verIngredientesBtn){
     const parcial=!fiable&&confianza>=25&&(
       buenas>0&&calidad>=.32&&(pares>0||claves.length>0||confianza>=55&&largas.length>=3)
       ||codigosAditivosEtiquetaL(texto).length>=2
+      ||(confianza>=35&&largas.length>=2&&ruido<=.65&&texto.replace(/\s/g,"").length>=10)
     );
     const puntuacion=confianza+Math.min(30,buenas*6)+Math.min(18,largas.length*2)+Math.min(16,pares*4)+calidad*20-malas*7-ruido*15;
     const suficiente=fiable&&confianza>=80&&(largas.length>=3||pares===1&&valores.length===1&&malas===0||
@@ -2845,21 +2861,20 @@ if(verIngredientesBtn){
     const {width:w,height:h}=canvas;
     let mejor=null;
     async function pasada(modo,rotar=false){
-      await worker.setParameters({tessedit_pageseg_mode:String(modo),tessedit_do_invert:"1"});
+      await worker.setParameters({tessedit_pageseg_mode:String(modo),tessedit_do_invert:modo===6?"0":"1"});
       const lectura=evaluarLectura(await worker.recognize(canvas,rotar?{rotateAuto:true}:{}));
       mejor=mejorLectura(mejor,lectura);onCandidate(mejor);
       return lectura;
     }
     // El primer intento conserva todo el detalle y el color original.
-    const vertical=h>w*1.12;
-    const primera=await pasada(vertical?11:6);
+    const primera=await pasada(6);
     if(primera.suficiente)return primera;
     pct.textContent="Mejorando el contraste de la letra pequeña…";
     const pixels=ctx.getImageData(0,0,w,h);
     contrasteLocal(pixels.data,w,h);
     ctx.putImageData(pixels,0,0);
     // Modo de texto disperso: tolera columnas, saltos y letras aisladas del envase.
-    await pasada(vertical?6:11,true);
+    await pasada(11,true);
     if(mejor.suficiente)return mejor;
     // Un último intento solo si los anteriores fueron rápidos. PSM 4 permite
     // reconocer columnas y líneas con distinta altura (tablas nutricionales).
@@ -3296,6 +3311,6 @@ if(verIngredientesBtn){
 </script>
 
   <script src="aditivos.js?v=1" defer></script>
-  <script src="nutrition.js?v=23" defer></script>
+  <script src="nutrition.js?v=24" defer></script>
 </body>
 </html>

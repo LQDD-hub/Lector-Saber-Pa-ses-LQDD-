@@ -5,12 +5,12 @@ const html=file('index.html'),js=file('nutrition.js');
 const ids=[...html.split("<script>")[0].matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 const nodes={},listeners={},store=new Map();
 class Elem{
- constructor(){this.style={};this.dataset={};this.classList={toggle(){},contains(){return false}};this.innerHTML="";this.children=[]}
+ constructor(){this.style={};this.dataset={};this.classList={toggle(){},add(){},remove(){},contains(){return false}};this.innerHTML="";this.children=[]}
  setAttribute(k,v){this[k]=v}removeAttribute(k){delete this[k]}appendChild(x){this.children.push(x)}remove(){}replaceChildren(...args){this.children=args}
  insertAdjacentElement(a,b){nodes[b.id]=b}
  insertAdjacentHTML(a,b){this.innerHTML+=b}
  querySelector(s){return this[s]??=new Elem()}querySelectorAll(){return []}
- getBoundingClientRect(){return {top:120}}
+ getBoundingClientRect(){return {top:120}}scrollIntoView(){}append(...args){this.children.push(...args)}
  play(){return Promise.resolve()}
 }
 for(let id of ids)nodes[id]=new Elem();
@@ -18,8 +18,8 @@ const document={getElementById:id=>nodes[id],head:new Elem(),body:new Elem(),cre
 const context={console,setTimeout,clearTimeout,performance,AbortController,document,navigator:{},innerHeight:740,MutationObserver:class{observe(){}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},addEventListener(k,f){(listeners[k]??=[]).push(f)},dispatchEvent(e){for(let f of listeners[e.type]||[])f(e)}};
 context.window=context;vm.createContext(context);
 const run=x=>vm.runInContext(x,context);
-for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={dimensionesCaptura,fotoDesdeCanvasL,conLimiteCamara,dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial,zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
-run(js);
+for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))run(m[1].replace('function controlesEtiqueta(track){','window.testCam={tipoEtiquetaL,dimensionesCaptura,fotoDesdeCanvasL,conLimiteCamara,dimensionesOCR,contrasteLocal,mejorLectura,revisarLecturaParcial,zonaEtiqueta,calidadZona,consejoZona,evaluarLectura,reconocerZona,pedirNuevaFoto,controlesEtiqueta,marcoEtiqueta,abrirCamaraEtiqueta,cerrarCamaraEtiqueta};function controlesEtiqueta(track){').replace('function extraerEtiquetaL(text){','window.extract=extraerEtiquetaL;function extraerEtiquetaL(text){'));
+run(file("aditivos.js"));run(js);
 const {gtinValido,codigoLeido,extraerGS1,extract}=context;
 for(const c of ['8429359272005','4006381333931','036000291452','96385074','08429359272005'])assert(gtinValido(c),c);
 for(const c of ['00000000','12345678','8429359272006','842935927200','abc','12345678912542'])assert(!gtinValido(c),c);
@@ -48,6 +48,18 @@ assert.equal(queries,1);assert.equal(context.cargarHist().length,1);assert(store
 await context.mostrar('4006381333931');assert.equal(context.cargarHist().length,1);assert.equal(queries,1);
 assert(nodes.hist.innerHTML.includes('Leche'));assert(nodes.hist.innerHTML.includes('<details>'));
 console.log('PASS producto + historial + nutrición');
+let offQueries=0;
+context.fetch=async url=>{
+ if(url.includes('openfoodfacts')){offQueries++;return {ok:true,json:async()=>({status:0})}}
+ if(url.includes('openbeautyfacts'))return {ok:true,json:async()=>({product:{product_name:'Champú',brands:'Muestra',ingredients_text:'Aqua'}})};
+ return {ok:true,json:async()=>[]};
+};
+await context.mostrar('8429359272005');
+assert.equal(context.LQDD_tipoProducto('8429359272005'),'cosmetica');
+assert.equal(offQueries,1);
+assert(!store.has('lqdd_nutrition_v1_8429359272005'));
+await context.mostrar('4006381333931');
+console.log('PASS non-food identification without nutrition lookup');
 let resolve,stopped=false;context.BarcodeDetector=class{static async getSupportedFormats(){return ['ean_13']}};
 context.navigator.mediaDevices={getUserMedia:()=>new Promise(r=>resolve=r)};
 let open=context.iniciar();await new Promise(r=>setTimeout(r,5));await context.parar();resolve({getTracks:()=>[{stop(){stopped=true}}]});await open;
@@ -57,6 +69,8 @@ const ocr=(text,confidence)=>({data:{text,confidence}});
 assert(!evaluarLectura(ocr("E me E Pa E Y E FE e Pe Ue o FL E TN Rea ua",88)).fiable);
 assert(!evaluarLectura(ocr("Ingredientes azúcar, leche y cacao",28)).fiable);
 assert(evaluarLectura(ocr("Ingredientes: agua, harina y sal.",90)).fiable);
+assert(evaluarLectura(ocr("Aplicar sobre la piel húmeda\nEvitar contacto con los ojos",42)).parcial);
+assert.equal(context.LQDD_tipoProducto("4006381333931"),"alimento");
 assert(evaluarLectura(ocr("Fabricado en España",82)).fiable);
 assert(evaluarLectura(ocr("Proteínas 3,2 g",84)).fiable);
 assert(evaluarLectura(ocr("Azúcares 4,8 g",84)).fiable);
@@ -69,6 +83,10 @@ assert(evaluarLectura(ocr("Grasas\n1,08 g\nProteínas\n3,2 g",84)).fiable);
 assert.equal(extract("Grasas 18\nProteínas 8\nEo 250 k1").nutricion.grasas,"");
 assert.equal(extract("Eo 250 k1").nutricion.energiaKj,"");
 assert(!evaluarLectura(ocr("£\nvv\nEo",99)).parcial);
+assert.equal(context.testCam.tipoEtiquetaL("Uso externo. No ingerir.","desconocido"),"otros");
+assert.equal(context.testCam.tipoEtiquetaL("Información nutricional. Grasas 3 g.","desconocido"),"alimento");
+assert.equal(context.testCam.tipoEtiquetaL("Ingredientes: agua, perfume","desconocido"),"desconocido");
+assert.equal(context.testCam.tipoEtiquetaL("Información nutricional", "cosmetica"),"cosmetica");
 console.log("PASS noise on the user screenshot cannot activate nutritional values");
 const dark=calidadZona(new Uint8ClampedArray(400).fill(63),10,10);
 assert(dark.oscura&&dark.borrosa);assert(consejoZona(dark,true,false).includes("Luz"));
@@ -84,7 +102,7 @@ for(const [w,h] of [[1080,1920],[1920,1080]]){
 }
 let reads=0;
 const canvas={width:10,height:10,getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(400).fill(120)}),putImageData(){}})};
-const modes=[],rotations=[];const worker={setParameters:async p=>{modes.push(p.tessedit_pageseg_mode);assert.equal(p.tessedit_do_invert,"1")},recognize:async(_canvas,opts)=>{rotations.push(!!opts.rotateAuto);return ++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)}};
+const modes=[],rotations=[];const worker={setParameters:async p=>{modes.push(p.tessedit_pageseg_mode);assert.equal(p.tessedit_do_invert,p.tessedit_pageseg_mode==="6"?"0":"1")},recognize:async(_canvas,opts)=>{rotations.push(!!opts.rotateAuto);return ++reads===1?ocr("x x g j",5):ocr("Ingredientes: leche y azúcar.",88)}};
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,2);
 assert((await reconocerZona(worker,canvas,{})).fiable);assert.equal(reads,3);
 assert.deepEqual(rotations,[false,true,false]);assert.deepEqual(modes,["6","11","6"]); // do not retry an already good read
@@ -116,12 +134,11 @@ let ink=sample(230,40);assert(ink[0]<ink[1]-80);
 ink=sample(35,230);assert(ink[0]<ink[1]-80);
 const before=store.size;
 revisarLecturaParcial(partial);
-const review=nodes.lqddTextoEtiqueta.children[1];
-assert.equal(review.children[1].value,partial.texto);
-assert.equal(review.children[2].textContent,"Confirmar texto revisado");
+const review=nodes.lqddTextoEtiqueta.children.at(-1);
+assert.equal(review.querySelector("textarea").value,partial.texto);
 assert.equal(store.size,before);
-review.children[1].value="£\nvv\nEo";
-review.children[2].onclick();assert(review.children[0].textContent.includes("ilegibles"));
+review.querySelector("textarea").value="";
+review.querySelector(".parse").onclick();assert(review.querySelector('[role="status"]').textContent.includes("fragmento legible"));
 console.log("PASS OCR full resolution, inverted text, alternate segmentation and partial review");
 pedirNuevaFoto("Foto oscura");
 assert.equal(nodes.lqddTextoEtiqueta.children[1].textContent,"Repetir foto");
